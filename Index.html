@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --ink: #1f2933; --muted: #5b6876; --line: #d9dee4;
+    --accent: #1d4e89; --accent-ink: #ffffff; --accent-soft: #e6eef7;
+    --ok: #1e7a4c; --ok-soft: #e3f4ea; --warn: #8a5a00; --warn-soft: #fdf1d6; --bad: #a12b2b; --bad-soft: #fbe6e6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181d; --card: #1e242b; --ink: #e8ecf0; --muted: #9aa7b4; --line: #343d48;
+      --accent: #6ea8e6; --accent-ink: #0d1a29; --accent-soft: #223347;
+      --ok: #6fd3a0; --ok-soft: #1c3529; --warn: #f0c060; --warn-soft: #3a2f14; --bad: #f09090; --bad-soft: #3d2020;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 20px 16px 80px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 26px 0 10px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .who { color: var(--muted); font-size: 14px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+  .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font: inherit; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 10px 0; }
+  .card.now { border-color: var(--accent); border-width: 2px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13.5px; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.plain { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  button, .btn { font: inherit; }
+  .btn { display: inline-block; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; text-decoration: none; min-height: 40px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.sm { padding: 5px 10px; min-height: 32px; font-size: 14px; white-space: nowrap; }
+  .btn[disabled] { opacity: .55; cursor: default; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 5px; }
+  input[type=text], input[type=email], input[type=search], input[type=date], input[type=time], select, textarea {
+    width: 100%; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
+  }
+  textarea { min-height: 150px; resize: vertical; }
+  input:focus, select:focus, textarea:focus, button:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .note { border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: 14.5px; }
+  .note.warn { background: var(--warn-soft); color: var(--warn); }
+  .note.info { background: var(--accent-soft); color: var(--ink); }
+  .note.bad { background: var(--bad-soft); color: var(--bad); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 13px; cursor: pointer; font-size: 14.5px; min-height: 36px; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .helper { margin-top: 14px; }
+  .helper > summary, .more > summary { display: inline-block; cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14.5px; padding: 6px 0; list-style: none; }
+  .helper > summary::-webkit-details-marker, .more > summary::-webkit-details-marker { display: none; }
+  .helper > summary::before, .more > summary::before { content: '+ '; }
+  .helper[open] > summary::before, .more[open] > summary::before { content: '– '; }
+  .helper[open] { background: var(--bg); border-radius: 10px; padding: 6px 14px 14px; }
+  .more > summary { font-weight: 400; color: var(--muted); }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .step { background: var(--bg); border: 2px solid var(--line); border-radius: 14px; margin-top: 16px; padding: 16px 16px 18px; }
+  .step.current { border-color: var(--accent); background: var(--accent-soft); }
+  .step.current .stephead h3 { color: var(--accent); }
+  .finish { margin-top: 20px; }
+  .wrap.wide { max-width: 1320px; }
+  .split { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 880px) { .split { grid-template-columns: 1fr; } }
+  .pick { cursor: pointer; }
+  .pick.sel { border-color: var(--accent); border-width: 2px; background: var(--accent-soft); }
+  .formpane iframe { width: 100%; height: 80vh; min-height: 560px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .stephead { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+  .stephead h3 { font-size: 19px; margin: 0; line-height: 1.3; }
+  .num { width: 36px; height: 36px; font-size: 17px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+  .num.done { background: var(--ok); color: var(--card); }
+  input.big { font-size: 19px; padding: 13px 14px; }
+  .chips.big .chip { font-size: 16px; padding: 10px 17px; min-height: 46px; }
+  .seg.big button { font-size: 16px; padding: 10px 16px; }
+  #writeup { font-size: 17px; }
+  .btn.huge { display: block; width: 100%; font-size: 18px; padding: 14px; min-height: 56px; }
+  .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 10px 0; }
+  .cal { flex: none; width: 76px; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; text-align: center; background: var(--card); }
+  .cal .m { background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 0; }
+  .cal .d { font-size: 30px; font-weight: 700; line-height: 1.15; }
+  .cal .w { font-size: 12.5px; color: var(--muted); padding-bottom: 5px; }
+  .cal.sm { width: 54px; border-width: 1px; border-color: var(--line); border-radius: 9px; }
+  .cal.sm .m { font-size: 11px; padding: 1px 0; background: var(--bg); color: var(--muted); }
+  .cal.sm .d { font-size: 20px; } .cal.sm .w { font-size: 11px; padding-bottom: 3px; }
+  .cal.late { border-color: var(--bad); } .cal.late .m { background: var(--bad); color: var(--card); }
+  .heroTop { display: flex; gap: 16px; align-items: center; }
+  .due { display: inline-block; font-weight: 700; font-size: 16px; padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-top: 4px; }
+  .due.soon { background: var(--warn-soft); color: var(--warn); }
+  .due.late { background: var(--bad-soft); color: var(--bad); }
+  .hero h3 { font-size: 21px; line-height: 1.3; margin: 2px 0 4px; }
+  .eyebrow { color: var(--accent); font-weight: 700; font-size: 13.5px; letter-spacing: .04em; text-transform: uppercase; }
+  .sub { color: var(--muted); font-size: 15px; margin: 14px 0 6px; font-weight: 600; }
+  .inline { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-weight: 400; font-size: 15px; }
+  .list td { padding: 10px 4px; } .list tr:last-child td { border-bottom: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.week td { background: var(--bg); font-weight: 600; font-size: 13.5px; }
+  tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .scroll { overflow-x: auto; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 8px; max-width: 92vw; z-index: 30; }
+  .toast.err { background: var(--bad); color: #fff; }
+  .back { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; margin-bottom: 8px; }
+  .busy { opacity: .6; pointer-events: none; }
+  .writeup { white-space: pre-wrap; margin: 8px 0 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--card); color: var(--ink); padding: 7px 13px; cursor: pointer; font: inherit; font-size: 14.5px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  details summary { cursor: pointer; color: var(--muted); }
+  .help { font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 3px; }
+
+  /* Team pages */
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+  .nav button { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 15px; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; white-space: nowrap; min-height: 40px; }
+  .nav button:hover { border-color: var(--accent); }
+  .nav button[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .nav .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 700; text-align: center; }
+  .nav button[aria-current="page"] .count { background: var(--accent-ink); color: var(--accent); }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 0 16px; align-items: start; }
+  .cols > * { min-width: 0; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 14px; }
+  @media (max-width: 620px) { .grid3 { grid-template-columns: 1fr; } }
+  .attention { font-size: 15.5px; }
+  .attention .linkbtn { padding: 0; font-weight: 600; }
+  .quick { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .quick .btn { text-align: left; }
+  .mdbox { overflow-wrap: anywhere; }
+  .md-p { margin: 4px 0; } .md-gap { height: 8px; }
+  .md-h { font-weight: 700; margin: 12px 0 4px; }
+  .md-b, .agi { display: flex; gap: 8px; margin: 3px 0; align-items: flex-start; }
+  .md-b .bul, .agi .bul { flex: none; width: 16px; text-align: center; color: var(--muted); }
+  .md-b.d1, .agi.d1 { margin-left: 22px; } .md-b.d2, .agi.d2 { margin-left: 44px; } .md-b.d3, .agi.d3 { margin-left: 66px; }
+  .md-b.done > span:last-child, .agi.done > span:last-child { text-decoration: line-through; color: var(--muted); }
+  .agi { margin: 6px 0; align-items: center; }
+  .tick { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); background: var(--card); color: var(--card); font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .tick:hover { border-color: var(--accent); }
+  .tick[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
+  .tick.big { width: 30px; height: 30px; border-radius: 50%; font-size: 17px; }
+  .tick.ghost { border-style: dashed; cursor: default; color: var(--muted); }
+  .notes h3 { font-size: 16px; margin: 0 0 8px; }
+  .mhead .cal { align-self: flex-start; }
+  .addrow { display: flex; gap: 8px; margin-top: 12px; }
+  .carry { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--bg); }
+  .savebar { position: sticky; bottom: 0; background: var(--card); padding: 12px 0 2px; margin-top: 12px; border-top: 1px solid var(--line); }
+  .calcard h3 { font-size: 17px; }
+  .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; }
+  .calhead { text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
+  .calday { position: relative; aspect-ratio: 1; min-height: 36px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; padding: 0; }
+  .calday:hover:not([disabled]) { border-color: var(--accent); }
+  .calday[disabled] { cursor: default; color: var(--muted); }
+  .calday.today { border-color: var(--ink); font-weight: 700; }
+  .calday.meet { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .calday.off { text-decoration: line-through; color: var(--muted); background: var(--bg); }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+  .calday .dot { position: absolute; left: 50%; bottom: 4px; margin-left: -3px; }
+  .calday.meet .dot { background: var(--accent-ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 12px; font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key { display: inline-block; width: 14px; height: 14px; border-radius: 4px; } .key.meet { background: var(--accent); }
+  .task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .task:last-of-type { border-bottom: 0; } .task:first-child { padding-top: 2px; }
+  .task .ttl { font-size: 16px; overflow-wrap: anywhere; }
+  .task.done .ttl { text-decoration: line-through; color: var(--muted); font-weight: 400; }
+  .who2 { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .pbtn { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; }
+  .pbtn.plain { border: 1px solid var(--line); }
+  .pbtn:hover { outline: 2px solid var(--accent); }
+  .pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .pin { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-width: 0; }
+  .doclink { color: var(--accent); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+  .doclink:hover { text-decoration: underline; }
+  a { color: var(--accent); }
+  a.btn { color: var(--ink); } a.btn.primary { color: var(--accent-ink); }
+  .disabledlink { opacity: .55; }
+  .kind { display: inline-block; min-width: 52px; text-align: center; font-size: 11.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 3px 6px; border-radius: 6px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .k-folder { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .k-sheet, .k-form { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .k-slides { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .k-pdf { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .crumbs { margin: 10px 0 0; font-size: 15px; } .crumbs .linkbtn { padding: 2px 0; }
+  .seg { flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+<script>
+var BOOT = <?!= boot ?>;
+var OPEN = <?!= open ?>;
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var state = {
+    boot: BOOT, page: 'home', busy: false,
+    // Student of the Week
+    tab: 'mine', editing: null, filter: 'SOTW', search: '', showPast: false, editTeacher: null, submit: null,
+    // Meetings
+    meetingId: null, notesEdit: null, meetingForm: null, seriesForm: null, agendaNew: { text: '' }, cal: null, moreMeetings: false, morePast: false,
+    // Tasks, concerns, documents, admin
+    taskForm: null, taskFilter: 'mine', showDoneTasks: false,
+    concernId: null, concernForm: null, concernEdit: null, concernFilter: 'open', draft: null,
+    docs: { status: 'idle', data: null, q: '', path: '' }, linkForm: null, contactForm: null
+  };
+  if (!BOOT.denied) state.cal = { y: +BOOT.today.slice(0, 4), m: +BOOT.today.slice(5, 7) - 1 };
+  var app = document.getElementById('app');
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function norm(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  function dayNum(ymd) { var p = ymd.split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5); }
+  function daysUntil(ymd) { return dayNum(ymd) - dayNum(state.boot.today); }
+  function pretty(ymd) {
+    var p = ymd.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return DOW[d.getUTCDay()] + ', ' + MONTHS[d.getUTCMonth()].slice(0, 3) + ' ' + d.getUTCDate();
+  }
+  function isMine(a) { return norm(a.owner) === norm(state.boot.me.name); }
+  function isDone(a) { return a.status === 'Completed'; }
+  function kind(a) { return a.type === 'SOTM' ? 'Student of the Month' : 'Student of the Week'; }
+  function title(a) { return kind(a) + (a.type === 'SOTM' && a.month ? ' · ' + a.month : '') + (a.grade ? ' · Grade ' + a.grade : ''); }
+  function byId(id) { return state.boot.assignments.filter(function (a) { return a.id === id; })[0]; }
+  function whenText(a) {
+    var n = daysUntil(a.due);
+    if (n < 0) return 'was due ' + pretty(a.due);
+    if (n === 0) return 'due today';
+    if (n === 1) return 'due tomorrow';
+    return 'due ' + pretty(a.due);
+  }
+  function statusPill(a) {
+    if (isDone(a)) return '<span class="pill ok">Completed</span>';
+    var n = daysUntil(a.due);
+    if (n < 0) return '<span class="pill bad">Overdue</span>';
+    if (a.status === 'Started') return '<span class="pill warn">Draft saved</span>';
+    return '<span class="pill plain">Not started</span>';
+  }
+
+  function toast(msg, isErr) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); t.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.hidden = true; }, isErr ? 7000 : 3500);
+  }
+
+  function call(fn, arg) {
+    return new Promise(function (resolve, reject) {
+      var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
+        reject(new Error(String((e && e.message) || e).replace(/^(Exception|Error):\s*/, '')));
+      });
+      if (arg === undefined) runner[fn](); else runner[fn](arg);
+    });
+  }
+
+  /** Runs a server action, shows its message, and re-renders with the fresh data it returns. */
+  function act(fn, arg, after) {
+    if (state.busy) return Promise.resolve();
+    state.busy = true; app.classList.add('busy');
+    return call(fn, arg).then(function (res) {
+      state.busy = false; app.classList.remove('busy');
+      if (res && res.boot) state.boot = res.boot;
+      if (after) after(res);
+      render();
+      if (res && res.message) toast(res.message);
+      return res;
+    }).catch(function (e) {
+      state.busy = false; app.classList.remove('busy');
+      toast(e.message, true);
+    });
+  }
+
+  /* ---------- duplicate check ---------- */
+  function cleanName(s) { return norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z\s-]/g, '').replace(/\s+/g, ' ').trim(); }
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    var prev = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  /** Same student? Tolerates typos and short first names (Sam / Samuel, Theo / Theodore). */
+  function sameStudent(a, b) {
+    a = cleanName(a); b = cleanName(b);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    var pa = a.split(' '), pb = b.split(' ');
+    if (pa.length < 2 || pb.length < 2) return false;
+    var la = pa[pa.length - 1], lb = pb[pb.length - 1], fa = pa[0], fb = pb[0];
+    var lastClose = la === lb || (la.length > 4 && lev(la, lb) <= 1);
+    if (!lastClose) return false;
+    if (fa === fb) return true;
+    var shorter = fa.length <= fb.length ? fa : fb, longer = fa.length <= fb.length ? fb : fa;
+    if (shorter.length >= 3 && longer.indexOf(shorter) === 0) return true;
+    return fa.length > 3 && lev(fa, fb) <= 1;
+  }
+  function priorNominations(name, exceptId) {
+    var out = [];
+    if (cleanName(name).split(' ').length < 2) return out;
+    state.boot.assignments.forEach(function (a) {
+      if (a.id === exceptId || !a.student) return;
+      if (sameStudent(name, a.student)) out.push({ type: a.type, text: a.student + ' — ' + kind(a) + (a.type === 'SOTM' && a.month ? ' for ' + a.month : ', ' + pretty(a.due)) + ' (' + a.owner + ')' });
+    });
+    (state.boot.past || []).forEach(function (p) {
+      if (sameStudent(name, p.name)) out.push({ type: 'PAST', text: p.name + (p.note ? ' — ' + p.note : ' — earlier winner') });
+    });
+    return out;
+  }
+
+  /* ---------- write-up helper ---------- */
+  var TRAITS = [
+    { id: 'hard', label: 'Hard-working', adj: 'hard-working', lines: [
+      '{He} give{s} {his} best effort every single day.',
+      '{He} put{s} real care into {his} work and it shows.',
+      '{He} stay{s} on task and see{s} every assignment through.' ] },
+    { id: 'kind', label: 'Kind', adj: 'kind', lines: [
+      '{He} {is} kind to everyone in the room.',
+      '{He} go{es} out of {his} way to include others.',
+      '{His} kindness makes a real difference to the people around {him}.' ] },
+    { id: 'respect', label: 'Respectful', adj: 'respectful', lines: [
+      '{He} treat{s} classmates and teachers with respect.',
+      '{He} listen{s} carefully and follow{s} directions the first time.',
+      '{He} take{s} care of our classroom, materials and equipment.' ] },
+    { id: 'helpful', label: 'Helps others', adj: 'helpful', lines: [
+      '{He} {is} always willing to lend a hand to a classmate.',
+      '{He} often help{s} peers who are stuck, without being asked.',
+      '{He} {is} the first to offer help when someone needs it.' ] },
+    { id: 'positive', label: 'Positive attitude', adj: 'positive', lines: [
+      '{He} bring{s} a positive attitude to class every day.',
+      '{His} upbeat energy lifts the whole class.',
+      '{He} show{s} up with a smile and a can-do attitude.' ] },
+    { id: 'participates', label: 'Participates', adj: 'engaged', lines: [
+      '{He} join{s} in class discussions and share{s} thoughtful ideas.',
+      '{He} ask{s} great questions and jump{s} into every activity.',
+      '{He} {is} an active, engaged part of every class.' ] },
+    { id: 'prepared', label: 'Prepared', adj: 'responsible', lines: [
+      '{He} come{s} to class prepared and ready to learn.',
+      '{He} {is} organized, on time and ready to go.',
+      '{He} can always be counted on to be ready for class.' ] },
+    { id: 'perseveres', label: 'Perseveres', adj: 'determined', lines: [
+      '{He} keep{s} trying when the work gets hard.',
+      '{He} do{es} not give up on a challenge.',
+      '{He} work{s} through setbacks with patience and determination.' ] },
+    { id: 'growth', label: 'Great growth', adj: 'dedicated', lines: [
+      '{He} {has} shown real growth this year.',
+      '{He} keep{s} improving because {he} put{s} in the work.',
+      'The progress {he} {has} made is something to be proud of.' ] },
+    { id: 'creative', label: 'Creative', adj: 'creative', lines: [
+      '{He} bring{s} creative ideas to {his} work.',
+      '{He} {is} not afraid to try something new.',
+      '{His} creativity makes {his} work stand out.' ] },
+    { id: 'leader', label: 'Role model', adj: 'dependable', lines: [
+      '{He} {is} a role model for {his} peers.',
+      '{He} lead{s} by example and others follow.',
+      '{He} set{s} a great example for the class.' ] },
+    { id: 'focused', label: 'Focused', adj: 'focused', lines: [
+      '{He} stay{s} focused and make{s} good use of class time.',
+      '{He} {is} dialed in from the start of class to the end.',
+      '{He} keep{s} {his} attention on the task even when it is busy around {him}.' ] },
+    { id: 'team', label: 'Team player', adj: 'cooperative', lines: [
+      '{He} work{s} well with any partner or group.',
+      '{He} show{s} great teamwork and sportsmanship.',
+      '{He} cheer{s} on classmates and celebrate{s} their success.' ] },
+    { id: 'care', label: 'CARE values', adj: 'caring', lines: [
+      '{He} live{s} our RAMS CARE values of compassion, acceptance, respect and effort.',
+      '{He} model{s} the RAMS CARE values every day.',
+      '{He} show{s} compassion, acceptance, respect and effort in everything {he} do{es}.' ] }
+  ];
+  var OPEN_3 = [
+    '{Name} is {a} {adjs} student who makes our class better every day.',
+    '{Name} has been a standout{inclass} lately.',
+    '{Name} is {a} {adjs} member of our class.',
+    'It is a pleasure to have {Name}{inclass}.'
+  ];
+  var OPEN_2 = [
+    '{Name}, you are {a} {adjs} student who makes our class better every day.',
+    '{Name}, you have been a standout{inclass} lately.',
+    '{Name}, thank you for being such {a} {adjs} member of our class.',
+    '{Name}, it is a pleasure to have you{inclass}.'
+  ];
+  var OPEN_M = [
+    'The {dept} Department is proud to select {Full} as our {month} Student of the Month.',
+    'The {dept} Department is proud to recognize {Full} as our {month} Student of the Month.',
+    '{dept} is pleased to name {Full} our Student of the Month for {month}.'
+  ];
+  var CLOSE = [
+    'Keep up the great work, {Name}!',
+    'Thank you for all you do, {Name}!',
+    'We are so proud of you, {Name}!',
+    'Keep it up, {Name}!',
+    'Thank you for making our class a better place, {Name}!'
+  ];
+  var CLOSE_M = [
+    'Congratulations, {Name}. This is well deserved!',
+    'We are so proud of you, {Name}. Congratulations!',
+    'Congratulations, {Name}, and keep up the great work!'
+  ];
+  var PRONOUNS = {
+    she: { He: 'She', he: 'she', his: 'her', His: 'Her', him: 'her', s: 's', es: 'es', is: 'is', has: 'has' },
+    he: { He: 'He', he: 'he', his: 'his', His: 'His', him: 'him', s: 's', es: 'es', is: 'is', has: 'has' },
+    they: { He: 'They', he: 'they', his: 'their', His: 'Their', him: 'them', s: '', es: '', is: 'are', has: 'have' },
+    you: { He: 'You', he: 'you', his: 'your', His: 'Your', him: 'you', s: '', es: '', is: 'are', has: 'have' }
+  };
+  function pick(list, avoid) {
+    var pool = list.length > 1 && avoid ? list.filter(function (x) { return x !== avoid; }) : list;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function fill(tpl, map) { return tpl.replace(/\{([A-Za-z]+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : m; }); }
+  function joinAnd(list) {
+    if (list.length <= 1) return list.join('');
+    return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  }
+
+  /** opts: { full, nick, pronoun, traitIds, type, month, dept, last (wording to avoid), keep (wording to reuse) } */
+  function buildWriteup(opts) {
+    var p = PRONOUNS[opts.pronoun] || PRONOUNS.they;
+    var traits = opts.traitIds.map(function (id) { return TRAITS.filter(function (t) { return t.id === id; })[0]; }).filter(Boolean);
+    var adjs = traits.slice(0, 2).map(function (t) { return t.adj; });
+    if (!adjs.length) adjs = ['wonderful'];
+    var name = opts.nick || String(opts.full || '').split(/\s+/)[0] || 'this student';
+    var map = {
+      Name: name, Full: opts.full || name, adjs: joinAnd(adjs), a: /^[aeiou]/i.test(adjs[0]) ? 'an' : 'a',
+      inclass: opts.klass ? ' in ' + opts.klass : ' in class', dept: opts.dept || 'Unified Arts', month: opts.month || 'this month'
+    };
+    Object.keys(p).forEach(function (k) { map[k] = p[k]; });
+    var last = opts.last || {}, keep = opts.keep || {};
+    var reuse = function (list, was) { return was && list.indexOf(was) >= 0 ? was : null; };
+    var parts = [], used = {};
+    var opener;
+    var openers = opts.type === 'SOTM' ? OPEN_M : opts.pronoun === 'you' ? OPEN_2 : OPEN_3;
+    opener = reuse(openers, keep.opener) || pick(openers, last.opener);
+    parts.push(fill(opener, map));
+    traits.forEach(function (t) {
+      var line = reuse(t.lines, (keep.lines || {})[t.id]) || pick(t.lines, (last.lines || {})[t.id]);
+      used[t.id] = line;
+      parts.push(fill(line, map));
+    });
+    var closers = opts.type === 'SOTM' ? CLOSE_M : CLOSE;
+    var closer = reuse(closers, keep.closer) || pick(closers, last.closer);
+    parts.push(fill(closer, map));
+    return { text: parts.join(' '), last: { opener: opener, lines: used, closer: closer } };
+  }
+
+  /* ---------- views ---------- */
+  function render() {
+    var b = state.boot;
+    if (b.denied) { app.innerHTML = deniedView(b); return; }
+    var html = '<header><h1>' + esc(b.department) + ' Team</h1><div class="who">' + esc(b.me.name) + (b.me.isAdmin ? ' · team leader' : '') + '</div></header>';
+    var sotw = state.page === 'sotw' && b.hasSotw;
+    app.classList.toggle('wide', sotw && !!state.submit && !state.editing);
+    if (sotw && state.editing) { app.innerHTML = html + editorView(state.editing); wireEditor(); return; }
+    if (sotw && state.submit && b.me.isAdmin) { app.innerHTML = html + submitView(); return; }
+    var mineOpen = myOpenTasks().length;
+    var newConcerns = b.me.isAdmin ? b.concerns.filter(function (c) { return c.status === 'New'; }).length : 0;
+    var myTurns = b.hasSotw ? b.assignments.filter(function (a) { return isMine(a) && !isDone(a) && daysUntil(a.due) <= 7; }).length : 0;
+    html += '<nav class="nav" aria-label="Sections">' + navBtn('home', 'Home') + navBtn('meetings', 'Meetings') + navBtn('tasks', 'Tasks', mineOpen) +
+      navBtn('concerns', 'Student concerns', newConcerns) + (b.hasSotw ? navBtn('sotw', 'Student of the Week', myTurns) : '') + navBtn('docs', 'Documents') +
+      (b.me.isAdmin ? navBtn('admin', 'Admin') : '') + '</nav>';
+    if (state.page === 'meetings') html += meetingsView();
+    else if (state.page === 'tasks') html += tasksView();
+    else if (state.page === 'concerns') html += concernsView();
+    else if (state.page === 'docs') html += docsView();
+    else if (state.page === 'admin' && b.me.isAdmin) html += teamAdminView();
+    else if (sotw) {
+      html += '<div class="tabs" role="tablist">' + tabBtn('mine', 'My turns') + tabBtn('all', 'Schedule &amp; winners') + (b.me.isAdmin ? tabBtn('admin', 'Collect &amp; submit') : '') + '</div>';
+      html += state.tab === 'all' ? allView() : state.tab === 'admin' && b.me.isAdmin ? adminView() : mineView();
+    }
+    else html += homeView();
+    app.innerHTML = html;
+  }
+  function navBtn(id, label, count) {
+    return '<button data-page="' + id + '"' + (state.page === id ? ' aria-current="page"' : '') + '>' + label + (count ? '<span class="count">' + count + '</span>' : '') + '</button>';
+  }
+  function tabBtn(id, label) { return '<button role="tab" data-tab="' + id + '" aria-selected="' + (state.tab === id) + '">' + label + '</button>'; }
+
+  function deniedView(b) {
+    return '<div class="card"><h1>' + esc(b.department || 'Team') + ' team only</h1><p>' +
+      (b.email ? 'You are signed in as <b>' + esc(b.email) + '</b>, which is not on the team list for this app.' : 'Sign in with your school Google account to use this app.') +
+      '</p><p class="muted">' + (b.coordinator ? 'Ask ' + esc(b.coordinator) + ' to add you.' : 'Ask the team leader to add you.') + '</p></div>';
+  }
+
+  /** A small calendar tile for a due date. */
+  function calTile(ymd, cls) {
+    var p = ymd.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return '<div class="cal ' + (cls || '') + '" aria-hidden="true"><div class="m">' + MONTHS[d.getUTCMonth()].slice(0, 3) + '</div><div class="d">' + d.getUTCDate() +
+      '</div><div class="w">' + (cls === 'sm' ? DOW[d.getUTCDay()] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]) + '</div></div>';
+  }
+  function fullDate(ymd) {
+    var p = ymd.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()] + ', ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate();
+  }
+  /** "Due tomorrow · Wednesday, December 9", coloured by how close it is. */
+  function dueChip(a) {
+    var n = daysUntil(a.due);
+    var text = n < -1 ? 'Overdue by ' + (-n) + ' days' : n === -1 ? 'Overdue since yesterday' : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due in ' + n + ' days';
+    return '<span class="due ' + (n < 0 ? 'late' : n <= 1 ? 'soon' : '') + '">' + text + ' · ' + esc(fullDate(a.due)) + '</span>';
+  }
+
+  function heroCard(a) {
+    var what = 'Pick your Grade ' + a.grade + ' ' + kind(a) + (a.type === 'SOTM' && a.month ? ' for ' + a.month : '');
+    var late = daysUntil(a.due) < 0;
+    return '<div class="card now hero"><div class="heroTop">' + calTile(a.due, late ? 'late' : '') + '<div><div class="eyebrow">' + (late ? 'Overdue' : 'It\'s your turn') + '</div><h3>' + esc(what) + '</h3>' +
+      dueChip(a) + '</div></div>' +
+      (a.student ? '<div style="margin-top:10px">Draft saved for <b>' + esc(a.student) + '</b></div>' : '') +
+      '<button class="btn primary huge" style="margin-top:14px" data-open="' + esc(a.id) + '">' + (a.status === 'Started' ? 'Keep going' : 'Pick my student') + '</button></div>';
+  }
+
+  function mineView() {
+    var mine = state.boot.assignments.filter(isMine).sort(function (x, y) { return x.due < y.due ? -1 : 1; });
+    if (!mine.length) return '<div class="card">Nothing is assigned to <b>' + esc(state.boot.me.name) + '</b> in the schedule yet.</div>';
+    var open = mine.filter(function (a) { return !isDone(a) && daysUntil(a.due) <= 7; });
+    var later = mine.filter(function (a) { return !isDone(a) && daysUntil(a.due) > 7; });
+    var done = mine.filter(isDone).reverse();
+    var html = '';
+    html += '<h2 style="margin-top:6px">Needs your pick</h2>';
+    html += open.length ? open.map(heroCard).join('')
+      : later.length ? '<div class="card"><div class="heroTop">' + calTile(later[0].due) + '<div><div class="eyebrow">Nothing due right now</div>' +
+          '<h3 style="font-size:19px;margin:2px 0 4px">Your next turn is ' + esc(fullDate(later[0].due)) + '</h3><div class="muted">' + esc(title(later[0])) + '</div></div></div></div>'
+        : '<div class="card muted">You are all caught up for the year.</div>';
+    if (later.length) {
+      html += '<h2>Coming up</h2><div class="card"><table class="list">' + later.slice(0, 4).map(function (a) {
+        return '<tr><td style="width:66px">' + calTile(a.due, 'sm') + '</td><td><b>Due ' + esc(fullDate(a.due)) + '</b><div class="muted small">' + esc(title(a)) + '</div></td><td style="text-align:right"><button class="btn sm" data-open="' + esc(a.id) + '">Start early</button></td></tr>';
+      }).join('') + '</table></div>';
+    }
+    if (done.length) {
+      html += '<details class="more" style="margin-top:18px"><summary>Your past picks (' + done.length + ')</summary><div class="card"><table class="list">' + done.map(function (a) {
+        return '<tr><td><b>' + esc(a.student) + '</b><div class="muted small">' + esc(title(a)) + ' · ' + esc(pretty(a.due)) + '</div></td><td style="text-align:right"><button class="btn sm" data-open="' + esc(a.id) + '">View</button></td></tr>';
+      }).join('') + '</table></div></details>';
+    }
+    return html;
+  }
+
+  function allView() {
+    var q = state.search;
+    var rows = state.boot.assignments.filter(function (a) { return a.type === state.filter; })
+      .sort(function (x, y) { return x.due === y.due ? (x.grade > y.grade ? 1 : -1) : (x.due < y.due ? -1 : 1); });
+    if (!state.showPast && !q) {
+      var cutoff = dayNum(state.boot.today) - 10;
+      rows = rows.filter(function (a) { return dayNum(a.due) >= cutoff; });
+    }
+    if (q) {
+      rows = rows.filter(function (a) { return norm(a.student).indexOf(norm(q)) >= 0 || norm(a.owner).indexOf(norm(q)) >= 0 || sameStudent(q, a.student); });
+    }
+    var html = '<div class="row"><div class="seg" role="group" aria-label="Which list">' +
+      '<button data-filter="SOTW" aria-pressed="' + (state.filter === 'SOTW') + '">Week</button>' +
+      '<button data-filter="SOTM" aria-pressed="' + (state.filter === 'SOTM') + '">Month</button></div>' +
+      '<div style="flex:1;min-width:200px"><input type="search" id="search" placeholder="Has a student already been picked? Search a name" value="' + esc(q) + '" aria-label="Search students or teachers"></div></div>';
+    if (q) {
+      var past = (state.boot.past || []).filter(function (p) { return norm(p.name).indexOf(norm(q)) >= 0 || sameStudent(q, p.name); });
+      if (past.length) html += '<div class="note info">Earlier winners: ' + past.map(function (p) { return esc(p.name) + (p.note ? ' (' + esc(p.note) + ')' : ''); }).join(', ') + '</div>';
+    }
+    html += '<div class="card scroll"><table><thead><tr><th>Grade</th><th>Teacher</th><th>Student</th><th>Status</th></tr></thead><tbody>';
+    var lastDue = '';
+    rows.forEach(function (a) {
+      if (a.due !== lastDue) {
+        lastDue = a.due;
+        html += '<tr class="week"><td colspan="4">' + (a.type === 'SOTM' && a.month ? esc(a.month) + ' · ' : '') + 'Due ' + esc(pretty(a.due)) + '</td></tr>';
+      }
+      html += '<tr class="' + (isMine(a) ? 'mine' : '') + '"><td>' + esc(a.grade) + '</td><td>' + esc(a.owner) + '</td><td>' + (a.student ? esc(a.student) : '<span class="muted">—</span>') + '</td><td>' + statusPill(a) + '</td></tr>';
+    });
+    if (!rows.length) html += '<tr><td colspan="4" class="muted">' + (q ? 'No one matching "' + esc(q) + '" has been picked.' : 'Nothing scheduled.') + '</td></tr>';
+    html += '</tbody></table></div>';
+    if (!q) html += '<button class="btn sm" id="togglePast">' + (state.showPast ? 'Hide earlier weeks' : 'Show earlier weeks') + '</button>';
+    return html;
+  }
+
+  /* ---------- editor ---------- */
+  function editorView(ed) {
+    var a = byId(ed.id);
+    if (!a) { state.editing = null; return '<div class="card">That assignment is no longer in the sheet.</div>'; }
+    var canEdit = isMine(a) || state.boot.me.isAdmin;
+    var html = '<button class="back" id="back">← Back</button><div class="card"><div class="row"><div><h3 style="font-size:22px">' + esc(title(a)) + '</h3>' +
+      '<div class="muted small">' + esc(a.owner) + '</div>' + (isDone(a) ? '<div class="muted small">' + esc(whenText(a)) + '</div>' : dueChip(a)) + '</div>' + statusPill(a) + '</div>';
+    if (!canEdit) {
+      return html + (a.student ? '<p><b>' + esc(a.student) + '</b></p><p class="writeup">' + esc(a.writeup) + '</p>' : '<p class="muted">Not filled in yet.</p>') + '</div>';
+    }
+    var winnersHtml = '';
+    if (a.type === 'SOTM') {
+      var winners = state.boot.assignments.filter(function (x) {
+        return x.type === 'SOTW' && x.student && String(x.grade) === String(a.grade) && MONTHS[+x.due.slice(5, 7) - 1] === a.month;
+      });
+      if (winners.length) {
+        winnersHtml = '<div class="note info">Tap a name to use it. Grade ' + esc(a.grade) + ' Students of the Week in ' + esc(a.month) + ': ' +
+          winners.map(function (w) { return '<button class="chip" data-usename="' + esc(w.student) + '">' + esc(w.student) + '</button>'; }).join(' ') + '</div>';
+      }
+    }
+    var roster = (state.boot.students || []).filter(function (s) { return !s.grade || String(s.grade).replace(/\D/g, '') === String(a.grade); });
+    var step = function (n, heading, body) {
+      return '<section class="step" id="step' + n + '"><div class="stephead"><span class="num" aria-hidden="true">' + n + '</span><h3>' + heading + '</h3></div>' + body + '</section>';
+    };
+    html += step(1, 'Who is your student?',
+      winnersHtml +
+      '<input type="text" class="big" id="student" autocomplete="off" list="roster" value="' + esc(ed.student) + '" placeholder="' + (roster.length ? 'Start typing, then pick from the list' : 'Type their first and last name') + '" aria-label="Student name">' +
+      '<datalist id="roster">' + roster.map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join('') + '</datalist><div id="notlisted"></div><div id="dupes"></div>' +
+      '<div class="btns" style="align-items:center;margin-top:10px"><label for="nick" class="inline muted">Goes by</label>' +
+      '<input type="text" id="nick" value="' + esc(ed.nick) + '" placeholder="Nickname" style="width:170px"></div>');
+
+    html += step(2, 'What makes them stand out? Tap two or three.',
+      '<div class="chips big" role="group" aria-label="Strengths">' +
+      TRAITS.map(function (t) { return '<button class="chip" data-trait="' + t.id + '" aria-pressed="' + (ed.traits.indexOf(t.id) >= 0) + '">' + esc(t.label) + '</button>'; }).join('') + '</div>' +
+      '<div class="sub" id="proLabel">Write it using</div><div class="seg big" role="group" aria-labelledby="proLabel">' +
+      [['she', 'She'], ['he', 'He'], ['they', 'They'], ['you', 'You (talk to the student)']].map(function (p) {
+        return '<button data-pronoun="' + p[0] + '" aria-pressed="' + (ed.pronoun === p[0]) + '">' + p[1] + '</button>';
+      }).join('') + '</div>');
+
+    html += step(3, 'Read it over',
+      '<div class="muted" style="margin-bottom:8px">The write-up fills in as you tap. Change anything you like, or just type your own.</div>' +
+      '<textarea id="writeup" aria-label="Write-up" placeholder="Your write-up will appear here.">' + esc(ed.writeup) + '</textarea>' +
+      '<button class="btn" id="draft" style="margin-top:8px" hidden>Try different wording</button>');
+
+    html += '<div class="finish"><button class="btn primary huge" id="submit">' + (isDone(a) ? 'Save my changes' : 'Send it in') + '</button>' +
+      '<div class="muted small" id="ready" style="text-align:center;margin-top:8px" aria-live="polite"></div>' +
+      (isDone(a) ? '' : '<div style="text-align:center"><button class="linkbtn" id="save">Save and finish later</button></div>') + '</div></div>';
+    return html;
+  }
+
+  function openEditor(id) {
+    var a = byId(id);
+    if (!a) { toast('That assignment is no longer in the schedule.', true); return; }
+    state.editing = {
+      id: id, student: a.student, writeup: a.writeup, nick: '',
+      pronoun: 'they', traits: [], last: null, nickTouched: false, manual: !!a.writeup
+    };
+    if (a.student) state.editing.nick = a.student.split(/\s+/)[0];
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function readEditor() {
+    var ed = state.editing;
+    ['student', 'writeup', 'nick'].forEach(function (k) { var el = document.getElementById(k); if (el) ed[k] = el.value; });
+  }
+
+  function showDupes() {
+    var ed = state.editing, a = byId(ed.id), box = document.getElementById('dupes');
+    if (!box) return;
+    var nl = document.getElementById('notlisted'), typed = cleanName(ed.student);
+    var gradeList = (state.boot.students || []).filter(function (s) { return String(s.grade) === String(a.grade); });
+    var listed = gradeList.some(function (s) { return sameStudent(s.name, ed.student); });
+    var words = typed.split(' ');
+    var stillTyping = gradeList.some(function (s) {
+      var parts = cleanName(s.name).split(' ');
+      return words.every(function (w) { return parts.some(function (p) { return p.indexOf(w) === 0; }); });
+    });
+    var elsewhere = (state.boot.students || []).filter(function (s) { return String(s.grade) !== String(a.grade) && sameStudent(s.name, ed.student); })[0];
+    nl.innerHTML = !gradeList.length || words.length < 2 || listed || stillTyping ? ''
+      : elsewhere ? '<div class="note warn"><b>' + esc(elsewhere.name) + ' is on the Grade ' + esc(elsewhere.grade) + ' list.</b> This pick is for Grade ' + esc(a.grade) + '.</div>'
+        : '<div class="note info">Not on the Grade ' + esc(a.grade) + ' list. Check the spelling. If it is right, they will be added when you send this in.</div>';
+    var hits = priorNominations(ed.student, ed.id);
+    if (!hits.length) { box.innerHTML = ''; return; }
+    var sameType = hits.filter(function (h) { return h.type === a.type; });
+    var cls = sameType.length ? 'warn' : 'info';
+    var lead = sameType.length ? 'Heads up: this student has already been ' + kind(a) + ' this year.' : 'This student has been recognized before:';
+    box.innerHTML = '<div class="note ' + cls + '"><b>' + esc(lead) + '</b><br>' + hits.map(function (h) { return esc(h.text); }).join('<br>') +
+      (sameType.length ? '<br><span class="small">You can still choose them, but you may want to spread it around.</span>' : '') + '</div>';
+  }
+  /** Ticks off the numbered steps and tells the teacher what is still needed. */
+  function updateSteps() {
+    var ed = state.editing;
+    if (!ed || !document.getElementById('step1')) return;
+    var has = [!!ed.student.trim(), ed.traits.length > 0 || !!ed.writeup.trim(), !!ed.writeup.trim()];
+    var current = has.indexOf(false);
+    has.forEach(function (ok, i) {
+      document.getElementById('step' + (i + 1)).className = 'step' + (i === current ? ' current' : '');
+      var n = document.querySelector('#step' + (i + 1) + ' .num');
+      n.className = 'num' + (ok ? ' done' : ''); n.textContent = ok ? '✓' : String(i + 1);
+    });
+    var ready = has[0] && has[2];
+    document.getElementById('submit').disabled = !ready;
+    document.getElementById('ready').textContent = ready ? '' : !has[0] ? 'Start with step 1: type your student\'s name.'
+      : 'Next, step 2: tap a few strengths. Or type your own write-up in step 3.';
+    var d = document.getElementById('draft');
+    d.hidden = !(ed.traits.length && ed.student.trim());
+    d.textContent = ed.manual ? 'Rewrite it from my taps' : 'Try different wording';
+  }
+
+  /** Writes the draft into the box. fresh = pick new wording; otherwise keep the sentences already shown. */
+  function compose(fresh) {
+    var ed = state.editing, a = byId(ed.id);
+    var res = buildWriteup({
+      full: ed.student.trim(), nick: ed.nick.trim(), pronoun: ed.pronoun, traitIds: ed.traits,
+      type: a.type, month: a.month, dept: state.boot.department, last: fresh ? ed.last : null, keep: fresh ? null : ed.last
+    });
+    ed.writeup = res.text; ed.last = res.last; ed.manual = false;
+    document.getElementById('writeup').value = ed.writeup;
+  }
+
+  /** Keeps the draft in step with the taps, unless the teacher has typed their own text. */
+  function autoDraft() {
+    var ed = state.editing;
+    if (!ed.manual) {
+      if (ed.student.trim() && ed.traits.length) compose(false);
+      else if (ed.last) { ed.writeup = ''; document.getElementById('writeup').value = ''; }
+    }
+    updateSteps();
+  }
+
+  function wireEditor() {
+    var ed = state.editing;
+    if (!document.getElementById('student')) return;
+    showDupes(); updateSteps();
+    document.getElementById('student').addEventListener('input', function (e) {
+      ed.student = e.target.value;
+      if (!ed.nickTouched) { ed.nick = ed.student.trim().split(/\s+/)[0] || ''; document.getElementById('nick').value = ed.nick; }
+      showDupes(); autoDraft();
+    });
+    document.getElementById('nick').addEventListener('input', function (e) { ed.nick = e.target.value; ed.nickTouched = true; autoDraft(); });
+    document.getElementById('writeup').addEventListener('input', function (e) {
+      ed.writeup = e.target.value; ed.manual = !!ed.writeup.trim(); updateSteps();
+    });
+  }
+
+  function draft() {
+    readEditor();
+    compose(true);
+    updateSteps();
+  }
+
+  function save(submit) {
+    var ed = state.editing, a = byId(ed.id);
+    readEditor();
+    if (submit && (!ed.student.trim() || !ed.writeup.trim())) { toast('Add both a student name and a write-up before submitting.', true); return; }
+    act('saveNomination', { id: a.id, expect: { owner: a.owner, due: a.due }, student: ed.student, writeup: ed.writeup, submit: submit },
+      function () { if (submit) state.editing = null; });
+  }
+
+  /* ---------- admin ---------- */
+  function adminView() {
+    var b = state.boot, s = b.settings;
+    var html = '';
+    if (!s['Emails enabled']) html += '<div class="note warn"><b>Student of the Week reminder emails are off.</b> Switch them on from the Admin page.</div>';
+
+    // Current and recent groups
+    var groups = {}, keys = [];
+    b.assignments.forEach(function (a) {
+      var n = daysUntil(a.due);
+      var windowDays = a.type === 'SOTM' ? 21 : 7;
+      if (n >= -6 && n <= windowDays) {
+        var k = a.due + '|' + a.type;
+        if (!groups[k]) { groups[k] = []; keys.push(k); }
+        groups[k].push(a);
+      }
+    });
+    keys.sort();
+    html += '<h2 style="margin-top:6px">This week</h2>';
+    if (!keys.length) html += '<div class="card muted">Nothing is due in the next week.</div>';
+    keys.forEach(function (k) {
+      var rows = groups[k], first = rows[0];
+      var done = rows.filter(isDone).length;
+      html += '<div class="card"><div class="row"><h3>' + esc(kind(first)) + (first.type === 'SOTM' && first.month ? ' · ' + esc(first.month) : '') + ' · due ' + esc(pretty(first.due)) + '</h3>' +
+        '<span class="pill ' + (done === rows.length ? 'ok' : 'plain') + '">' + done + ' of ' + rows.length + ' in</span></div>';
+      var toSend = rows.filter(function (a) { return isDone(a) && !a.submitted; }).length;
+      if (first.type === 'SOTW' && done) {
+        html += '<button class="btn ' + (toSend ? 'primary' : '') + '" style="margin-top:12px" data-admin="openSubmit" data-key="' + esc(first.due) + '">' +
+          (toSend ? 'Submit ' + toSend + ' to the form' : 'Review what was submitted') + '</button>';
+      }
+      rows.forEach(function (a) {
+        html += '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><div class="row"><div><b>Grade ' + esc(a.grade) + '</b> · ' + esc(a.owner) +
+          (a.student ? ' · <b>' + esc(a.student) + '</b>' : '') + '</div><div>' + statusPill(a) + (a.submitted ? ' <span class="pill ok">Submitted</span>' : '') + '</div></div>';
+        if (a.writeup) html += '<p class="writeup small clamp" title="' + esc(a.writeup) + '">' + esc(a.writeup) + '</p>';
+        var main = '', more = '';
+        var copyBtn = '<button class="btn sm" data-admin="copy" data-id="' + esc(a.id) + '">Copy text</button>';
+        if (!isDone(a)) main = '<button class="btn sm" data-admin="remind" data-id="' + esc(a.id) + '">Email a reminder</button>';
+        else if (a.submitted) main = '';
+        else if (a.type === 'SOTW') main = '';
+        else if (a.type === 'SOTM' && s['SOTM school sheet URL']) main = '<button class="btn sm primary" data-admin="school" data-id="' + esc(a.id) + '">Add to school sheet</button>';
+        else main = copyBtn;
+        more += '<button class="btn sm" data-open="' + esc(a.id) + '">' + (a.student ? 'Edit' : 'Fill in for them') + '</button>';
+        if (isDone(a)) {
+          if (main.indexOf('data-admin="copy"') < 0) more += copyBtn;
+          more += '<button class="btn sm" data-admin="mark" data-id="' + esc(a.id) + '">' + (a.submitted ? 'Undo submitted' : 'Mark submitted') + '</button>';
+        }
+        more += '<select class="btn sm" data-reassign="' + esc(a.id) + '" aria-label="Reassign grade ' + esc(a.grade) + '" style="width:auto"><option value="">Reassign…</option>' +
+          b.teachers.filter(function (t) { return t.active && t.name && norm(t.name) !== norm(a.owner); }).map(function (t) { return '<option>' + esc(t.name) + '</option>'; }).join('') + '</select>';
+        html += '<div class="row" style="margin-top:8px"><div class="btns">' + main + '</div>' +
+          '<details class="more"><summary>More</summary><div class="btns" style="margin-top:4px">' + more + '</div></details></div></div>';
+      });
+      html += '</div>';
+    });
+
+    return html;
+  }
+
+  function teacherRow(i) {
+    var tr = app.querySelector('tr[data-trow="' + i + '"]');
+    return {
+      name: tr.querySelector('[data-f=name]').value, email: tr.querySelector('[data-f=email]').value,
+      subject: tr.querySelector('[data-f=subject]').value,
+      role: tr.querySelector('[data-f=role]').value, active: tr.querySelector('[data-f=active]').checked
+    };
+  }
+
+  function embedUrl(u) { return /[?&]embedded=true/.test(u) ? u : u + (u.indexOf('?') < 0 ? '?' : '&') + 'embedded=true'; }
+
+  /** The week's finished picks beside the school's form, so they can be submitted without leaving the page. */
+  function submitView() {
+    var b = state.boot, s = b.settings, due = state.submit.due;
+    var rows = b.assignments.filter(function (a) { return a.type === 'SOTW' && a.due === due && isDone(a); })
+      .sort(function (x, y) { return x.grade > y.grade ? 1 : -1; });
+    var waiting = b.assignments.filter(function (a) { return a.type === 'SOTW' && a.due === due && !isDone(a); });
+    var sel = rows.filter(function (a) { return a.id === state.submit.sel; })[0] || rows.filter(function (a) { return !a.submitted; })[0] || rows[0];
+    var left = rows.filter(function (a) { return !a.submitted; }).length;
+    var plain = String(s['SOTW form link'] || '').trim();
+    var src = sel && sel.formUrl ? sel.formUrl : plain;
+    var filled = !!(sel && sel.formUrl);
+    var html = '<button class="back" data-admin="closeSubmit">← Back</button>' +
+      '<h2 style="margin-top:4px">Submit Student of the Week · due ' + esc(pretty(due)) + '</h2>';
+    if (!rows.length) return html + '<div class="card muted">No finished picks for this week yet.</div>';
+    html += '<div class="note ' + (left ? 'info' : 'warn') + '">' + (!left ? '<b>All ' + rows.length + ' are marked submitted.</b>'
+      : filled ? 'The form on the right is filled in for the highlighted pick. Check it, press <b>Submit</b> in the form, then press <b>Mark submitted</b> here to load the next one.'
+        : 'Copy the name and write-up into the form on the right, press <b>Submit</b> in the form, then press <b>Mark submitted</b> here.') +
+      (waiting.length ? ' Still waiting on: ' + waiting.map(function (a) { return esc(a.owner) + ' (grade ' + esc(a.grade) + ')'; }).join(', ') + '.' : '') + '</div>';
+    html += '<div class="split"><div>' + rows.map(function (a) {
+      var on = a === sel;
+      return '<div class="card pick' + (on ? ' sel' : '') + '" data-pick="' + esc(a.id) + '"><div class="row"><div><b>Grade ' + esc(a.grade) + ' · ' + esc(a.student) + '</b>' +
+        '<div class="muted small">from ' + esc(a.owner) + '</div></div>' + (a.submitted ? '<span class="pill ok">Submitted</span>' : '') + '</div>' +
+        '<p class="writeup small' + (on ? '' : ' clamp') + '">' + esc(a.writeup) + '</p>' +
+        (on ? '<div class="btns"><button class="btn sm" data-admin="copyName" data-id="' + esc(a.id) + '">Copy name</button>' +
+          '<button class="btn sm" data-admin="copyWriteup" data-id="' + esc(a.id) + '">Copy write-up</button>' +
+          '<button class="btn sm' + (a.submitted ? '' : ' primary') + '" data-admin="mark" data-id="' + esc(a.id) + '">' + (a.submitted ? 'Undo submitted' : 'Mark submitted') + '</button></div>' : '') +
+        '</div>';
+    }).join('') + '</div><div class="formpane">';
+    if (src) {
+      html += '<iframe src="' + esc(embedUrl(src)) + '" title="Student of the Week form"></iframe>' +
+        '<div class="muted small" style="margin-top:6px">Form not showing? <a href="' + esc(src) + '" target="_blank" rel="noopener">Open it in a new tab</a>.</div>';
+    } else {
+      html += '<div class="card">Add the form link under <b>Admin → Settings → SOTW form link</b> and the form will appear here.</div>';
+    }
+    return html + '</div></div>';
+  }
+
+  function copyString(text) {
+    var done = function () { toast('Copied.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('Could not copy. Select the text instead.', true); }
+      document.body.removeChild(t);
+    }
+  }
+
+  function adminAction(el) {
+    var what = el.getAttribute('data-admin'), id = el.getAttribute('data-id'), a = id ? byId(id) : null;
+    var expect = a ? { owner: a.owner, due: a.due } : null;
+    if (what === 'remind') return act('adminRemind', { id: id });
+    if (what === 'copy') return copyString(a.student + ' (Grade ' + a.grade + ')\n' + a.writeup);
+    if (what === 'copyName') return copyString(a.student);
+    if (what === 'copyWriteup') return copyString(a.writeup);
+    if (what === 'openSubmit') { state.submit = { due: el.getAttribute('data-key'), sel: null }; render(); return window.scrollTo(0, 0); }
+    if (what === 'closeSubmit') { state.submit = null; return render(); }
+    if (what === 'mark') return act('adminMarkSubmitted', { id: id, expect: expect, submitted: !a.submitted }, function () { if (state.submit) state.submit.sel = null; });
+    if (what === 'school') {
+      return act('adminCopyToSchoolSheet', { id: id, expect: expect, overwrite: false }).then(function (res) {
+        if (res && res.needsConfirm && confirm('The "' + res.tab + '" tab already lists ' + res.existing + ' for this grade. Replace with ' + a.student + '?')) {
+          act('adminCopyToSchoolSheet', { id: id, expect: expect, overwrite: true });
+        }
+      });
+    }
+    if (what === 'saveTeacher') {
+      var i = el.getAttribute('data-i'), row = teacherRow(i);
+      row.key = i === 'new' ? '' : state.boot.teachers[+i].name;
+      return act('adminSaveTeacher', row, function () { state.editTeacher = null; });
+    }
+    if (what === 'editTeacher') { var ei = el.getAttribute('data-i'); state.editTeacher = ei === 'new' ? 'new' : +ei; return render(); }
+    if (what === 'cancelTeacher') { state.editTeacher = null; return render(); }
+    if (what === 'removeTeacher') {
+      var t = state.boot.teachers[+el.getAttribute('data-i')];
+      if (confirm('Remove ' + t.name + ' from the app? They will no longer be able to open it.')) act('adminRemoveTeacher', t.name, function () { state.editTeacher = null; });
+      return;
+    }
+    if (what === 'saveSettings' || what === 'emailsOn') {
+      var values = {};
+      if (what === 'emailsOn') values['Emails enabled'] = true;
+      else app.querySelectorAll('[data-set]').forEach(function (inp) { values[inp.getAttribute('data-set')] = inp.type === 'checkbox' ? inp.checked : inp.value; });
+      return act('adminSaveSettings', values);
+    }
+    if (what === 'test') return act('adminTestEmail');
+    if (what === 'runNow') {
+      if (confirm('Send every email that is due today now? That covers meeting reminders, task reminders and Student of the Week reminders that are switched on.')) act('adminRunNow');
+    }
+  }
+
+  /* ====================================================================== */
+  /* Team pages: home, meetings and notes, tasks, concerns, documents, admin */
+  /* ====================================================================== */
+
+  /* ---------- small helpers ---------- */
+  var DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function utc(ymd) { var p = ymd.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function toYmd(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function addDays(ymd, n) { var d = utc(ymd); d.setUTCDate(d.getUTCDate() + n); return toYmd(d); }
+  function fmtTime(hm) {
+    var m = String(hm || '').match(/^(\d{2}):(\d{2})$/);
+    if (!m) return String(hm || '');
+    return ((+m[1] + 11) % 12 + 1) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM');
+  }
+  function timeRange(m) { return fmtTime(m.start) + (m.end ? ' – ' + fmtTime(m.end) : ''); }
+  function firstOf(name) { return String(name || '').trim().split(/\s+/)[0] || ''; }
+  function has(list, name) { return (list || []).some(function (x) { return norm(x) === norm(name); }); }
+  function me() { return state.boot.me; }
+  function meetingById(id) { return state.boot.meetings.filter(function (m) { return m.id === id; })[0]; }
+  function taskById(id) { return state.boot.tasks.filter(function (t) { return t.id === id; })[0]; }
+  function concernById(id) { return state.boot.concerns.filter(function (c) { return c.id === id; })[0]; }
+  function meetingName(m) { return m.title || state.boot.department + ' meeting'; }
+  function nextMeeting() { return state.boot.meetings.filter(function (m) { return !m.cancelled && m.date >= state.boot.today; })[0]; }
+  function prevMeeting(m) { return state.boot.meetings.filter(function (x) { return !x.cancelled && x.date < m.date; }).pop(); }
+  function taskPending(t) { return t.done ? [] : t.people.filter(function (n) { return !has(t.doneBy, n); }); }
+  function byDue(a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0; }
+  function myOpenTasks() { return state.boot.tasks.filter(function (t) { return has(taskPending(t), me().name); }).sort(byDue); }
+  function relDays(ymd) {
+    var n = daysUntil(ymd);
+    return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? 'in ' + n + ' days' : (-n) + ' days ago';
+  }
+  /** A coloured chip for a task's due date. */
+  function taskDue(t) {
+    if (!t.due) return '<span class="pill plain">No due date</span>';
+    if (t.done) return '<span class="pill plain">' + esc(pretty(t.due)) + '</span>';
+    var n = daysUntil(t.due);
+    var text = n < -1 ? 'Overdue by ' + (-n) + ' days' : n === -1 ? 'Was due yesterday' : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due ' + pretty(t.due);
+    return '<span class="pill ' + (n < 0 ? 'bad' : n <= 2 ? 'warn' : 'plain') + '">' + esc(text) + '</span>';
+  }
+  function ordinal(g) { return /^\d+$/.test(String(g)) ? g + (g == 1 ? 'st' : g == 2 ? 'nd' : g == 3 ? 'rd' : 'th') : String(g); }
+  function link(url, label, cls) { return '<a class="' + (cls || '') + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + label + '</a>'; }
+
+  /* ---------- notes formatting (same rules as the emails) ---------- */
+  function mdInline(s) {
+    var out = esc(s);
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    out = out.replace(/(^|[\s(])(https?:\/\/[^\s<]*[^\s<.,;:!?)])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  }
+  /** One line -> { depth, done, ticked (has a tick box), text, heading } */
+  function noteLine(line) {
+    var m = String(line).match(/^(\s*)(?:[-*•]\s+)?(?:\[( |x|X)\]\s*)?(.*)$/);
+    var bullet = /^\s*[-*•]\s+/.test(line);
+    var h = !bullet && String(line).match(/^#{1,3}\s+(.*)$/);
+    if (h) return { depth: 0, heading: true, text: h[1] };
+    return { depth: Math.min(3, Math.floor(m[1].replace(/\t/g, '  ').length / 2)), bullet: bullet, done: !!m[2] && m[2] !== ' ', text: m[3].trim() };
+  }
+  function md(text) {
+    if (!String(text || '').trim()) return '';
+    return String(text).split('\n').map(function (line) {
+      if (!line.trim()) return '<div class="md-gap"></div>';
+      var p = noteLine(line);
+      if (p.heading) return '<div class="md-h">' + mdInline(p.text) + '</div>';
+      if (p.bullet) return '<div class="md-b d' + p.depth + (p.done ? ' done' : '') + '"><span class="bul" aria-hidden="true">' + (p.done ? '✓' : '•') + '</span><span>' + mdInline(p.text) + '</span></div>';
+      return '<div class="md-p">' + mdInline(p.text) + '</div>';
+    }).join('');
+  }
+  var FORMAT_HELP = 'Start a line with - for a bullet. Put two spaces in front to indent it. **bold** makes bold. Paste links as they are.';
+
+  /* ---------- form pieces: every field writes straight into state[form][key] ---------- */
+  function inp(form, k, o) {
+    o = o || {};
+    var v = state[form][k], id = form + '_' + k;
+    var attrs = ' id="' + id + '" data-form="' + form + '" data-k="' + k + '"' + (o.rerender ? ' data-rerender' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + (o.list ? ' list="' + o.list + '"' : '');
+    var lab = o.label ? '<label for="' + id + '">' + esc(o.label) + (o.help ? '<div class="help">' + esc(o.help) + '</div>' : '') + '</label>' : '';
+    if (o.type === 'textarea') return lab + '<textarea' + attrs + ' style="min-height:' + ((o.rows || 4) * 26) + 'px">' + esc(v) + '</textarea>';
+    if (o.type === 'select') {
+      return lab + '<select' + attrs + '>' + o.options.map(function (op) {
+        var val = op.value !== undefined ? op.value : op, text = op.text !== undefined ? op.text : op;
+        return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(text) + '</option>';
+      }).join('') + '</select>';
+    }
+    return lab + '<input type="' + (o.type || 'text') + '"' + attrs + ' value="' + esc(v) + '"' + (o.aria ? ' aria-label="' + esc(o.aria) + '"' : '') + '>';
+  }
+  /** One-of buttons. options = [value] or [[value, label]] */
+  function segPick(form, k, options, label) {
+    return '<div class="seg" role="group" aria-label="' + esc(label) + '">' + options.map(function (o) {
+      var val = o instanceof Array ? o[0] : o, text = o instanceof Array ? o[1] : o;
+      return '<button data-act="pick" data-form="' + form + '" data-k="' + k + '" data-v="' + esc(val) + '" aria-pressed="' + (String(state[form][k]) === String(val)) + '">' + esc(text) + '</button>';
+    }).join('') + '</div>';
+  }
+  /** Any-of chips, stored as an array. */
+  function chipPick(form, k, options, label) {
+    return '<div class="chips" role="group" aria-label="' + esc(label) + '">' + options.map(function (o) {
+      var val = o instanceof Array ? o[0] : o, text = o instanceof Array ? o[1] : o;
+      return '<button class="chip" data-act="toggle" data-form="' + form + '" data-k="' + k + '" data-v="' + esc(val) + '" aria-pressed="' + (state[form][k].indexOf(val) >= 0) + '">' + esc(text) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- home ---------- */
+  function homeView() {
+    var b = state.boot, html = '';
+    if (b.me.isAdmin) {
+      var fresh = b.concerns.filter(function (c) { return c.status === 'New'; }).length;
+      var late = b.tasks.filter(function (t) { return !t.done && t.due && daysUntil(t.due) < 0; }).length;
+      var bits = [];
+      if (fresh) bits.push('<button class="linkbtn" data-page="concerns">' + fresh + ' new student concern' + (fresh === 1 ? '' : 's') + '</button>');
+      if (late) bits.push('<button class="linkbtn" data-act="showAllTasks">' + late + ' overdue task' + (late === 1 ? '' : 's') + ' across the team</button>');
+      if (bits.length) html += '<div class="note info attention"><b>Needs you:</b> ' + bits.join(' · ') + '</div>';
+    }
+    html += '<div class="cols"><div>';
+
+    var m = nextMeeting();
+    html += '<div class="card"><div class="eyebrow">Next meeting</div>';
+    if (m) {
+      html += '<div class="heroTop" style="margin-top:8px">' + calTile(m.date) + '<div><h3 style="font-size:20px;margin:0 0 2px">' + esc(fullDate(m.date)) + '</h3>' +
+        '<div class="muted">' + esc(timeRange(m)) + (m.location ? ' · ' + esc(m.location) : '') + '</div>' +
+        '<span class="due ' + (daysUntil(m.date) <= 1 ? 'soon' : '') + '">' + esc(relDays(m.date)) + '</span></div></div>';
+      var items = m.agenda.split('\n').filter(function (l) { return l.trim(); });
+      html += '<div class="sub">Agenda</div>' + (items.length ? '<div class="mdbox">' + md(items.slice(0, 6).join('\n')) + '</div>' +
+        (items.length > 6 ? '<div class="muted small">and ' + (items.length - 6) + ' more</div>' : '') : '<div class="muted">Nothing on it yet. Add what you would like to talk about.</div>');
+      html += '<div class="btns" style="margin-top:14px"><button class="btn primary" data-act="openMeeting" data-id="' + esc(m.id) + '">Agenda and notes</button>' +
+        '<button class="btn" data-act="openMeeting" data-id="' + esc(m.id) + '" data-focus="agendaAdd">Add to the agenda</button></div>';
+    } else {
+      html += '<p class="muted">No meetings are on the calendar.</p>' + (b.me.isAdmin ? '<button class="btn primary" data-page="meetings">Add meetings</button>' : '');
+    }
+    html += '</div>';
+
+    if (b.hasSotw) {
+      var turns = b.assignments.filter(function (a) { return isMine(a) && !isDone(a) && daysUntil(a.due) <= 7; }).sort(function (x, y) { return x.due < y.due ? -1 : 1; });
+      html += turns.map(heroCard).join('');
+    }
+    html += '</div><div>';
+
+    var mine = myOpenTasks();
+    html += '<div class="card"><div class="row"><div class="eyebrow">Your tasks</div>' + (mine.length ? '<span class="pill">' + mine.length + ' open</span>' : '') + '</div>';
+    html += mine.length ? mine.slice(0, 6).map(function (t) { return taskRow(t, { compact: true }); }).join('') : '<p class="muted" style="margin-bottom:0">Nothing waiting on you.</p>';
+    html += '<div style="margin-top:10px"><button class="linkbtn" data-page="tasks">All tasks</button></div></div>';
+
+    html += '<div class="card"><div class="eyebrow">Quick links</div><div class="quick">' +
+      '<button class="btn" data-act="newConcern">Raise a student concern</button>' +
+      (b.driveUrl ? link(b.driveUrl, 'Shared Drive folder', 'btn') : '') +
+      '<button class="btn" data-page="docs">Find a document</button>' +
+      b.links.slice(0, 5).map(function (l) { return link(l.url, esc(l.title), 'btn'); }).join('') + '</div></div>';
+    return html + '</div></div>';
+  }
+
+  /* ---------- meetings ---------- */
+  function calendarCard() {
+    var b = state.boot, y = state.cal.y, mo = state.cal.m;
+    var lead = new Date(Date.UTC(y, mo, 1)).getUTCDay(), days = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    var on = {}, tasks = {};
+    b.meetings.forEach(function (x) { if (!on[x.date] || on[x.date].cancelled) on[x.date] = x; });
+    b.tasks.forEach(function (t) { if (t.due && (b.me.isAdmin ? taskPending(t).length : has(taskPending(t), b.me.name))) tasks[t.due] = (tasks[t.due] || 0) + 1; });
+    var html = '<div class="card calcard"><div class="row"><button class="btn sm" data-act="calNav" data-v="-1" aria-label="Previous month">‹</button>' +
+      '<h3 style="margin:0" aria-live="polite">' + MONTHS[mo] + ' ' + y + '</h3><button class="btn sm" data-act="calNav" data-v="1" aria-label="Next month">›</button></div><div class="calgrid">' +
+      DOW.map(function (d) { return '<div class="calhead">' + d + '</div>'; }).join('');
+    for (var i = 0; i < lead; i++) html += '<div></div>';
+    for (var d = 1; d <= days; d++) {
+      var ymd = y + '-' + pad(mo + 1) + '-' + pad(d), m = on[ymd];
+      var cls = 'calday' + (ymd === b.today ? ' today' : '') + (m ? (m.cancelled ? ' off' : ' meet') : '');
+      var label = DOW_LONG[utc(ymd).getUTCDay()] + ', ' + MONTHS[mo] + ' ' + d + (m ? (m.cancelled ? ', cancelled meeting' : ', meeting at ' + fmtTime(m.start)) : '') + (tasks[ymd] ? ', ' + tasks[ymd] + ' task' + (tasks[ymd] === 1 ? '' : 's') + ' due' : '');
+      html += '<button class="' + cls + '" data-act="calDay" data-date="' + ymd + '" aria-label="' + esc(label) + '"' + (!m && !b.me.isAdmin ? ' disabled' : '') + '>' + d + (tasks[ymd] ? '<i class="dot" aria-hidden="true"></i>' : '') + '</button>';
+    }
+    return html + '</div><div class="legend"><span><i class="key meet"></i>Meeting</span><span><i class="dot"></i>Task due</span>' +
+      (b.me.isAdmin ? '<span class="muted">Tap a day to add a meeting</span>' : '') + '</div></div>';
+  }
+
+  function meetingListRow(m) {
+    var tasks = state.boot.tasks.filter(function (t) { return t.meetingId === m.id; }).length;
+    var what = m.minutes ? 'Notes' : m.agenda ? 'Agenda' : '';
+    return '<tr><td style="width:66px">' + calTile(m.date, 'sm') + '</td><td><b>' + esc(fullDate(m.date)) + '</b>' + (m.cancelled ? ' <span class="pill bad">Cancelled</span>' : '') +
+      '<div class="muted small">' + esc(timeRange(m)) + (m.location ? ' · ' + esc(m.location) : '') + (m.title ? ' · ' + esc(m.title) : '') + '</div>' +
+      (what || tasks ? '<div class="small muted">' + [what, tasks ? tasks + ' action item' + (tasks === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') + '</div>' : '') + '</td>' +
+      '<td style="text-align:right"><button class="btn sm" data-act="openMeeting" data-id="' + esc(m.id) + '">Open</button></td></tr>';
+  }
+
+  function meetingFormCard() {
+    var f = state.meetingForm;
+    return '<div class="card now"><h3>' + (f.id ? 'Change the meeting' : 'Add a meeting') + '</h3><div class="grid3">' +
+      '<div>' + inp('meetingForm', 'date', { type: 'date', label: 'Date' }) + '</div>' +
+      '<div>' + inp('meetingForm', 'start', { type: 'time', label: 'Starts' }) + '</div>' +
+      '<div>' + inp('meetingForm', 'end', { type: 'time', label: 'Ends' }) + '</div></div><div class="grid2">' +
+      '<div>' + inp('meetingForm', 'location', { label: 'Where', ph: 'Room' }) + '</div>' +
+      '<div>' + inp('meetingForm', 'title', { label: 'Name (optional)', ph: state.boot.department + ' meeting' }) + '</div></div>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveMeeting">Save</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
+  }
+
+  /** The dates a run of meetings would land on. */
+  function seriesDates(f) {
+    var out = [], step = Math.max(1, Math.min(8, Math.round(+f.every) || 2)) * 7;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.first) || !/^\d{4}-\d{2}-\d{2}$/.test(f.until)) return out;
+    for (var d = f.first; d <= f.until && out.length < 40; d = addDays(d, step)) out.push(d);
+    return out;
+  }
+  function seriesFormCard() {
+    var f = state.seriesForm, dates = seriesDates(f);
+    var taken = {};
+    state.boot.meetings.forEach(function (m) { if (!m.cancelled) taken[m.date] = true; });
+    var picked = dates.filter(function (d) { return !taken[d] && f.skip.indexOf(d) < 0; }).length;
+    return '<div class="card now"><h3>Add a run of meetings</h3><div class="grid3">' +
+      '<div>' + inp('seriesForm', 'first', { type: 'date', label: 'First meeting', rerender: true }) + '</div>' +
+      '<div>' + inp('seriesForm', 'every', { type: 'select', label: 'Repeats', rerender: true, options: [{ value: 1, text: 'Every week' }, { value: 2, text: 'Every 2 weeks' }, { value: 3, text: 'Every 3 weeks' }, { value: 4, text: 'Every 4 weeks' }] }) + '</div>' +
+      '<div>' + inp('seriesForm', 'until', { type: 'date', label: 'Until', rerender: true }) + '</div></div><div class="grid3">' +
+      '<div>' + inp('seriesForm', 'start', { type: 'time', label: 'Starts' }) + '</div>' +
+      '<div>' + inp('seriesForm', 'end', { type: 'time', label: 'Ends' }) + '</div>' +
+      '<div>' + inp('seriesForm', 'location', { label: 'Where', ph: 'Room' }) + '</div></div>' +
+      '<div class="sub">Untick any day there is no school</div><div class="chips">' +
+      (dates.length ? dates.map(function (d) {
+        return taken[d] ? '<span class="chip" style="opacity:.55;cursor:default" title="Already has a meeting">' + esc(pretty(d)) + ' ✓</span>'
+          : '<button class="chip" data-act="toggle" data-form="seriesForm" data-k="skip" data-v="' + d + '" data-invert aria-pressed="' + (f.skip.indexOf(d) < 0) + '">' + esc(pretty(d)) + '</button>';
+      }).join('') : '<span class="muted">Pick a first date and an end date.</span>') + '</div>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveSeries"' + (picked ? '' : ' disabled') + '>Add ' + picked + ' meeting' + (picked === 1 ? '' : 's') + '</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
+  }
+
+  function meetingsView() {
+    var b = state.boot;
+    if (state.meetingId) {
+      var open = meetingById(state.meetingId);
+      if (open) return meetingView(open);
+      state.meetingId = null;
+    }
+    var html = '';
+    if (b.me.isAdmin) {
+      html += state.meetingForm ? meetingFormCard() : state.seriesForm ? seriesFormCard()
+        : '<div class="btns" style="margin-bottom:6px"><button class="btn primary" data-act="newMeeting">Add a meeting</button><button class="btn" data-act="newSeries">Add a run of meetings</button></div>';
+    }
+    var soon = b.meetings.filter(function (m) { return m.date >= b.today; });
+    var past = b.meetings.filter(function (m) { return m.date < b.today; }).reverse();
+    html += '<div class="cols"><div>' + calendarCard() + '</div><div>';
+    html += '<h2 style="margin-top:6px">Coming up</h2><div class="card">' + (soon.length ? '<table class="list">' + soon.slice(0, state.moreMeetings ? 100 : 5).map(meetingListRow).join('') + '</table>' +
+      (soon.length > 5 && !state.moreMeetings ? '<button class="linkbtn" data-act="moreMeetings">Show all ' + soon.length + '</button>' : '')
+      : '<span class="muted">Nothing scheduled.</span>') + '</div>';
+    html += '</div></div>';
+    html += '<h2>Past meetings</h2><div class="card">' + (past.length ? '<table class="list">' + past.slice(0, state.morePast ? 200 : 6).map(meetingListRow).join('') + '</table>' +
+      (past.length > 6 && !state.morePast ? '<button class="linkbtn" data-act="morePast">Show all ' + past.length + '</button>' : '') : '<span class="muted">None yet.</span>') +
+      (b.archiveUrl ? '<div style="margin-top:10px">' + link(b.archiveUrl, 'Notes from before this app (Google Doc)') + '</div>' : '') + '</div>';
+    return html;
+  }
+
+  function agendaHtml(m, canTick) {
+    return m.agenda.split('\n').map(function (line, i) {
+      if (!line.trim()) return '';
+      var p = noteLine(line);
+      if (p.heading) return '<div class="md-h">' + mdInline(p.text) + '</div>';
+      return '<div class="agi d' + p.depth + (p.done ? ' done' : '') + '">' +
+        (canTick ? '<button class="tick" data-act="agendaTick" data-i="' + i + '" aria-pressed="' + p.done + '" aria-label="' + (p.done ? 'Covered. Undo: ' : 'Mark covered: ') + esc(p.text) + '">' + (p.done ? '✓' : '') + '</button>'
+          : '<span class="bul" aria-hidden="true">' + (p.done ? '✓' : '•') + '</span>') + '<span>' + mdInline(p.text) + '</span></div>';
+    }).join('');
+  }
+
+  function section(title, body, extra) {
+    return '<div class="card notes"><div class="row"><h3>' + title + '</h3>' + (extra || '') + '</div>' + body + '</div>';
+  }
+
+  function meetingView(m) {
+    var b = state.boot, admin = b.me.isAdmin, upcoming = m.date >= b.today && !m.cancelled;
+    var html = '<button class="back" data-act="closeMeeting">← All meetings</button>';
+    var after = b.meetings.filter(function (x) { return !x.cancelled && x.date > m.date; })[0];
+    html += '<div class="card mhead"><div class="heroTop">' + calTile(m.date) + '<div style="flex:1"><div class="eyebrow">' + esc(meetingName(m)) + '</div>' +
+      '<h2 style="margin:2px 0 2px;font-size:22px">' + esc(fullDate(m.date)) + '</h2><div class="muted">' + esc(timeRange(m)) + (m.location ? ' · ' + esc(m.location) : '') + '</div>' +
+      '<div style="margin-top:6px">' + (m.cancelled ? '<span class="pill bad">Cancelled</span> ' : m.date >= b.today ? '<span class="pill ' + (daysUntil(m.date) <= 1 ? 'warn' : '') + '">' + esc(relDays(m.date)) + '</span> ' : '') +
+      (m.notesSent ? '<span class="pill ok">Notes emailed ' + esc(pretty(m.notesSent)) + '</span> ' : '') +
+      (after ? '<span class="muted small">Next meeting: ' + esc(pretty(after.date)) + '</span>' : '') + '</div></div></div>' +
+      (m.attendees.length ? '<div class="sub">Here</div><div class="chips">' + m.attendees.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div>' : '');
+    if (admin && !state.notesEdit) {
+      html += '<div class="row" style="margin-top:14px"><div class="btns"><button class="btn primary" data-act="editNotes">Edit agenda and notes</button>' +
+        (upcoming ? '<button class="btn" data-act="emailMeeting" data-kind="reminder">Email a reminder now</button>' : '') +
+        (!m.cancelled ? '<button class="btn" data-act="emailMeeting" data-kind="notes">Email the notes</button>' : '') + '</div>' +
+        '<details class="more"><summary>More</summary><div class="btns" style="margin-top:4px"><button class="btn sm" data-act="editMeeting">Change date or time</button>' +
+        '<button class="btn sm" data-act="cancelMeeting">' + (m.cancelled ? 'Put it back on' : 'Cancel this meeting') + '</button>' +
+        '<button class="btn sm" data-act="deleteMeeting">Delete</button></div></details></div>';
+    }
+    html += '</div>';
+    if (state.meetingForm) html += meetingFormCard();
+
+    if (state.notesEdit && admin) {
+      var e = state.notesEdit;
+      return html + '<div class="card now"><h3>Agenda and notes</h3><div class="help" style="margin-bottom:4px">' + esc(FORMAT_HELP) + '</div>' +
+        '<div class="sub">Who is here</div>' + chipPick('notesEdit', 'attendees', b.people.map(function (p) { return [p.name, firstOf(p.name)]; }), 'Who is here') +
+        inp('notesEdit', 'goals', { type: 'textarea', label: 'Goals', rows: 2 }) +
+        inp('notesEdit', 'leaderNotes', { type: 'textarea', label: 'Team leader meeting notes', rows: 4, help: 'What came out of the team leader meeting that the team should hear.' }) +
+        inp('notesEdit', 'agenda', { type: 'textarea', label: 'Agenda', rows: 8, help: 'One item per line. Tick items off during the meeting from the notes page.' }) +
+        inp('notesEdit', 'minutes', { type: 'textarea', label: 'Minutes', rows: 10 }) +
+        inp('notesEdit', 'next', { type: 'textarea', label: 'For next meeting', rows: 3, help: 'Shown on the next meeting\'s page and in its reminder email.' }) +
+        '<div class="btns savebar"><button class="btn primary" data-act="saveNotes">Save</button><button class="btn" data-act="cancelNotes">Cancel</button></div></div>';
+    }
+
+    var prev = prevMeeting(m);
+    var carry = prev && prev.next ? '<div class="carry"><div class="sub" style="margin-top:0">From last time (' + esc(pretty(prev.date)) + ')</div><div class="mdbox">' + md(prev.next) + '</div>' +
+      (admin ? '<button class="btn sm" data-act="carryOver" style="margin-top:8px">Add these to the agenda</button>' : '') + '</div>' : '';
+    var addBox = upcoming ? '<div class="addrow"><input type="text" id="agendaAdd" data-form="agendaNew" data-k="text" value="' + esc(state.agendaNew.text) + '" placeholder="Something to talk about" aria-label="Add to the agenda">' +
+      '<button class="btn" data-act="addAgenda">Add</button></div>' : '';
+    html += '<div class="cols">';
+    html += section('Agenda', (m.agenda.trim() ? '<div class="agenda">' + agendaHtml(m, admin) + '</div>' : '<p class="muted">Nothing on the agenda yet.</p>') + addBox + carry);
+    html += section('Minutes', m.minutes ? '<div class="mdbox">' + md(m.minutes) + '</div>' : '<p class="muted">' + (m.date > b.today ? 'Notes will appear here after the meeting.' : 'No minutes yet.') + '</p>');
+    html += '</div>';
+    if (m.goals || m.leaderNotes) {
+      html += '<div class="cols">' + (m.goals ? section('Goals', '<div class="mdbox">' + md(m.goals) + '</div>') : '') +
+        (m.leaderNotes ? section('From the team leader meeting', '<div class="mdbox">' + md(m.leaderNotes) + '</div>') : '') + '</div>';
+    }
+
+    var actions = b.tasks.filter(function (t) { return t.meetingId === m.id; }).sort(byDue);
+    var body = actions.length ? actions.map(function (t) { return taskRow(t, { inMeeting: true }); }).join('') : '<p class="muted">No action items from this meeting.</p>';
+    if (admin) body += state.taskForm && state.taskForm.meetingId === m.id ? taskFormCard() : '<button class="btn" data-act="newTask" data-meeting="' + esc(m.id) + '" style="margin-top:10px">Add an action item</button>';
+    html += section('Action items', body);
+    if (m.next) html += section('For next meeting', '<div class="mdbox">' + md(m.next) + '</div>');
+    return html;
+  }
+
+  /* ---------- tasks ---------- */
+  function taskRow(t, o) {
+    var b = state.boot, admin = b.me.isAdmin, pending = taskPending(t);
+    var mineOpen = has(pending, b.me.name), mineDone = has(t.people, b.me.name) && !mineOpen;
+    var m = t.meetingId ? meetingById(t.meetingId) : null;
+    var tick = has(t.people, b.me.name)
+      ? '<button class="tick big" data-act="taskDone" data-id="' + esc(t.id) + '" data-done="' + (mineOpen ? '1' : '') + '" aria-pressed="' + !mineOpen + '" aria-label="' + (mineOpen ? 'Mark done: ' : 'Done. Undo: ') + esc(t.title) + '">' + (mineOpen ? '' : '✓') + '</button>'
+      : '<span class="tick big ghost" aria-hidden="true">' + (t.done ? '✓' : '') + '</span>';
+    var html = '<div class="task' + (t.done || mineDone ? ' done' : '') + '">' + tick + '<div style="flex:1;min-width:0"><div class="row" style="align-items:flex-start"><b class="ttl">' + esc(t.title) + '</b>' + taskDue(t) + '</div>';
+    if (o.compact) return html + '</div></div>';
+    if (t.details) html += '<div class="mdbox small">' + md(t.details) + '</div>';
+    var everyone = has(t.assignees, 'Everyone');
+    html += '<div class="who2">' + (everyone ? '<span class="muted small">Everyone:</span> ' : '') + t.people.map(function (n) {
+      var done = t.done || has(t.doneBy, n);
+      return admin && !t.done
+        ? '<button class="pill ' + (done ? 'ok' : 'plain') + ' pbtn" data-act="taskDoneFor" data-id="' + esc(t.id) + '" data-who="' + esc(n) + '" data-done="' + (done ? '' : '1') + '" title="' + (done ? 'Mark not done for ' : 'Mark done for ') + esc(n) + '">' + (done ? '✓ ' : '') + esc(firstOf(n)) + '</button>'
+        : '<span class="pill ' + (done ? 'ok' : 'plain') + '">' + (done ? '✓ ' : '') + esc(firstOf(n)) + '</span>';
+    }).join(' ') + (m && !o.inMeeting ? ' <button class="linkbtn small" style="padding:0 0 0 6px" data-act="openMeeting" data-id="' + esc(m.id) + '">from the ' + esc(pretty(m.date)) + ' meeting</button>' : '') + '</div>';
+    if (admin) {
+      html += '<details class="more"><summary>More</summary><div class="btns" style="margin-top:4px"><button class="btn sm" data-act="editTask" data-id="' + esc(t.id) + '">Edit</button>' +
+        (pending.length ? '<button class="btn sm" data-act="remindTask" data-id="' + esc(t.id) + '">Email a reminder</button>' : '') +
+        '<button class="btn sm" data-act="taskDoneFor" data-id="' + esc(t.id) + '" data-who="*" data-done="' + (t.done ? '' : '1') + '">' + (t.done ? 'Reopen' : 'Mark all done') + '</button>' +
+        '<button class="btn sm" data-act="deleteTask" data-id="' + esc(t.id) + '">Delete</button></div></details>';
+    }
+    return html + '</div></div>';
+  }
+
+  function taskFormCard() {
+    var f = state.taskForm, b = state.boot;
+    var people = [['Everyone', 'Everyone']].concat(b.people.map(function (p) { return [p.name, firstOf(p.name) + (p.subject ? ' · ' + p.subject : '')]; }));
+    var meetings = [{ value: '', text: 'Not from a meeting' }].concat(b.meetings.filter(function (m) { return !m.cancelled && daysUntil(m.date) <= 14; }).reverse().slice(0, 12)
+      .map(function (m) { return { value: m.id, text: 'Meeting on ' + pretty(m.date) }; }));
+    return '<div class="card now" id="taskForm"><h3>' + (f.id ? 'Edit task' : f.meetingId ? 'New action item' : 'New task') + '</h3>' +
+      inp('taskForm', 'title', { label: 'What needs doing?', ph: 'Send student surveys to Cole' }) +
+      '<div class="sub">Who is it for?</div>' + chipPick('taskForm', 'assignees', people, 'Who is it for') +
+      '<div class="grid2"><div>' + inp('taskForm', 'due', { type: 'date', label: 'Due (optional)' }) + '</div>' +
+      '<div>' + (f.id ? '' : inp('taskForm', 'meetingId', { type: 'select', label: 'From', options: meetings })) + '</div></div>' +
+      inp('taskForm', 'details', { type: 'textarea', label: 'Details (optional)', rows: 2 }) +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveTask">Save</button><button class="btn" data-act="closeForms">Cancel</button></div>' +
+      '<div class="help" style="margin-top:8px">People hear about a new task in the next morning\'s email, or straight away when you email meeting notes.</div></div>';
+  }
+
+  function tasksView() {
+    var b = state.boot, admin = b.me.isAdmin, all = state.taskFilter === 'all';
+    var html = '<div class="row"><div class="seg" role="group" aria-label="Which tasks"><button data-act="taskFilter" data-v="mine" aria-pressed="' + !all + '">Mine</button>' +
+      '<button data-act="taskFilter" data-v="all" aria-pressed="' + all + '">Everyone\'s</button></div>' +
+      (admin && !state.taskForm ? '<button class="btn primary" data-act="newTask">Add a task</button>' : '') + '</div>';
+    if (admin && state.taskForm && !meetingViewOpen()) html += taskFormCard();
+    var list = b.tasks.filter(function (t) { return all || has(t.people, b.me.name); });
+    var open = list.filter(function (t) { return all ? !t.done : has(taskPending(t), b.me.name); }).sort(byDue);
+    var done = list.filter(function (t) { return open.indexOf(t) < 0; }).sort(byDue).reverse();
+    html += '<h2>' + (all ? 'Open' : 'To do') + '</h2><div class="card">' + (open.length ? open.map(function (t) { return taskRow(t, {}); }).join('')
+      : '<span class="muted">' + (all ? 'Nothing open across the team.' : 'Nothing waiting on you.') + '</span>') + '</div>';
+    if (done.length) {
+      html += '<details class="more" style="margin-top:18px"' + (state.showDoneTasks ? ' open' : '') + '><summary data-act="toggleDoneTasks">Finished (' + done.length + ')</summary><div class="card">' +
+        done.slice(0, 60).map(function (t) { return taskRow(t, {}); }).join('') + '</div></details>';
+    }
+    return html;
+  }
+  function meetingViewOpen() { return state.page === 'meetings' && !!state.meetingId; }
+
+  /* ---------- student concerns ---------- */
+  var SAFETY = 'If a student may be in danger, or may hurt themselves or someone else, tell a counselor or an administrator in person right now. Do not wait on this form.';
+  function concernPills(c) {
+    return '<span class="pill ' + (c.status === 'Resolved' ? 'ok' : c.status === 'New' ? 'warn' : '') + '">' + esc(c.status) + '</span>' +
+      (c.urgency === 'Urgent' && c.status !== 'Resolved' ? ' <span class="pill bad">Urgent</span>' : c.urgency === 'This week' && c.status !== 'Resolved' ? ' <span class="pill plain">This week</span>' : '');
+  }
+  function concernMeta(c) {
+    return [c.grade ? 'Grade ' + c.grade : '', c.klass, c.category, 'raised ' + (c.raised ? pretty(c.raised) : '') + (c.mine ? '' : ' by ' + c.by)].filter(Boolean).map(esc).join(' · ');
+  }
+  function concernBody(c) {
+    var part = function (label, text) { return text ? '<div class="sub">' + label + '</div><div class="mdbox">' + md(text) + '</div>' : ''; };
+    return part('What ' + (c.mine ? 'I am' : esc(firstOf(c.by)) + ' is') + ' seeing', c.seeing) + part('What has been tried', c.tried) + part('What would help', c.ask);
+  }
+
+  function concernFormCard() {
+    var f = state.concernForm, L = state.boot.lists;
+    return '<div class="card now"><h3>' + (f.id ? 'Edit your concern' : 'Raise a student concern') + '</h3>' +
+      '<div class="note warn">' + esc(SAFETY) + '</div>' +
+      '<div class="grid2"><div>' + inp('concernForm', 'student', { label: 'Student', ph: 'First and last name' }) + '</div>' +
+      '<div>' + inp('concernForm', 'klass', { label: 'Class', ph: 'Art, PE, Band…' }) + '</div></div>' +
+      '<div class="sub">Grade</div>' + segPick('concernForm', 'grade', ['6', '7', '8'], 'Grade') +
+      '<div class="sub">What is it about?</div>' + segPick('concernForm', 'category', L.categories, 'What is it about') +
+      '<div class="sub">How soon does it need attention?</div>' + segPick('concernForm', 'urgency', [['Routine', 'When there is time'], ['This week', 'This week'], ['Urgent', 'Urgent']], 'How soon') +
+      inp('concernForm', 'seeing', { type: 'textarea', label: 'What are you seeing?', rows: 4, help: 'Stick to what you have observed: what happened, when and how often.' }) +
+      inp('concernForm', 'tried', { type: 'textarea', label: 'What have you tried? (optional)', rows: 2 }) +
+      inp('concernForm', 'ask', { type: 'textarea', label: 'What would help? (optional)', rows: 2, help: 'For example: background from the counselor, a schedule change, a meeting with the family.' }) +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveConcern">' + (f.id ? 'Save changes' : 'Send to ' + esc(firstOf(state.boot.coordinator) || 'the team leader')) + '</button><button class="btn" data-act="closeForms">Cancel</button></div>' +
+      '<div class="help" style="margin-top:8px">Only you and ' + esc(firstOf(state.boot.coordinator) || 'the team leader') + ' can see this. The notification email does not include the student\'s name or these details.</div></div>';
+  }
+
+  function contactsCard() {
+    var k = state.boot.contacts;
+    if (!k.length) return '';
+    return '<h2>Who to go to</h2><div class="card"><table class="list">' + k.map(function (c) {
+      return '<tr><td><b>' + esc(c.name) + '</b><div class="muted small">' + esc(c.role) + (c.grades ? ' · grade ' + esc(c.grades) : '') + (c.notes ? ' · ' + esc(c.notes) : '') + '</div></td>' +
+        '<td style="text-align:right">' + (c.email ? '<a class="small" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + '</td></tr>';
+    }).join('') + '</table></div>';
+  }
+
+  function concernsView() {
+    var b = state.boot, admin = b.me.isAdmin;
+    if (state.concernId) {
+      var open = concernById(state.concernId);
+      if (open && admin) return concernAdminView(open);
+      state.concernId = null;
+    }
+    var html = '';
+    if (admin && b.concernsError) html += '<div class="note bad">' + esc(b.concernsError) + '</div>';
+    html += state.concernForm ? concernFormCard()
+      : '<div class="card"><div class="row"><div style="flex:1;min-width:220px"><h3>Worried about a student?</h3><div class="muted">Tell ' + esc(firstOf(b.coordinator) || 'the team leader') +
+        ' here. It stays private, and they will follow up with the right counselor or administrator.</div></div><button class="btn primary" data-act="newConcern">Raise a concern</button></div>' +
+        '<div class="note warn" style="margin:12px 0 0">' + esc(SAFETY) + '</div></div>';
+    var list = b.concerns;
+    if (admin) {
+      var showDone = state.concernFilter === 'done';
+      var openN = list.filter(function (c) { return c.status !== 'Resolved'; }).length;
+      html += '<div class="row" style="margin-top:22px"><h2 style="margin:0">Concerns</h2><div class="seg" role="group" aria-label="Which concerns"><button data-act="concernFilter" data-v="open" aria-pressed="' + !showDone + '">Open (' + openN + ')</button>' +
+        '<button data-act="concernFilter" data-v="done" aria-pressed="' + showDone + '">Resolved (' + (list.length - openN) + ')</button></div></div>';
+      list = list.filter(function (c) { return (c.status === 'Resolved') === showDone; });
+      var rank = { 'Urgent': 0, 'This week': 1, 'Routine': 2 };
+      if (!showDone) list = list.slice().sort(function (x, y) { return (rank[x.urgency] - rank[y.urgency]) || (x.raised < y.raised ? 1 : -1); });
+      html += list.length ? list.map(function (c) {
+        return '<div class="card"><div class="row"><div><b style="font-size:17px">' + esc(c.student) + '</b><div class="muted small">' + concernMeta(c) + '</div></div><div>' + concernPills(c) + '</div></div>' +
+          '<p class="writeup clamp" style="margin-bottom:10px">' + esc(c.seeing) + '</p><button class="btn sm primary" data-act="openConcern" data-id="' + esc(c.id) + '">Open</button></div>';
+      }).join('') : '<div class="card muted">' + (showDone ? 'Nothing resolved yet.' : 'No open concerns.') + '</div>';
+    } else {
+      html += '<h2>Concerns you have raised</h2>' + (list.length ? list.map(function (c) {
+        return '<div class="card"><div class="row"><div><b style="font-size:17px">' + esc(c.student) + '</b><div class="muted small">' + concernMeta(c) + '</div></div><div>' + concernPills(c) + '</div></div>' +
+          concernBody(c) + (c.reply ? '<div class="note info" style="margin-top:12px"><b>From ' + esc(firstOf(b.coordinator) || 'the team leader') + ':</b><div class="mdbox">' + md(c.reply) + '</div></div>' : '') +
+          (c.status !== 'Resolved' ? '<button class="btn sm" style="margin-top:10px" data-act="editConcern" data-id="' + esc(c.id) + '">Edit</button>' : '') + '</div>';
+      }).join('') : '<div class="card muted">You have not raised any.</div>');
+    }
+    return html + contactsCard();
+  }
+
+  var DRAFT_PURPOSE = [['insight', 'Ask for insight'], ['meeting', 'Ask to meet'], ['aware', 'Just a heads-up'], ['follow', 'Follow up']];
+  var DRAFT_QUESTIONS = [
+    ['plan', 'Is there a 504 or IEP we should be following more closely for {first}?'],
+    ['others', 'Are other teachers seeing the same thing?'],
+    ['works', 'What has worked for {first} in other classes?'],
+    ['home', 'Who is the best person to contact at home, and has anyone reached out yet?'],
+    ['context', 'Is there anything going on for {first} that we should be aware of?'],
+    ['next', 'What would you like us to do in class in the meantime?']
+  ];
+  var DRAFT_QUESTION_LABELS = { plan: '504 or IEP?', others: 'Other teachers?', works: 'What works?', home: 'Contact at home?', context: 'Anything going on?', next: 'What should we do?' };
+
+  /**
+   * Drafts the email about a concern. Pure.
+   * o = { c (the concern), to: [first names], from (leader's name), purpose, questions: [ids], dept }
+   */
+  function buildConcernEmail(o) {
+    var c = o.c, first = firstOf(c.student) || 'this student', by = firstOf(c.by);
+    var own = !!c.mine;
+    var initials = c.student.trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase() + '.'; }).join('');
+    var grade = c.grade ? (/^\d+$/.test(c.grade) ? ordinal(c.grade) + ' grade' : 'grade ' + c.grade) : '';
+    var where = c.klass || o.dept;
+    var lines = ['Hi ' + (o.to.length ? joinAnd(o.to) : 'there') + ',', ''];
+    lines.push(own
+      ? 'I wanted to reach out about ' + c.student + (grade ? ', who is in ' + grade + ' and' : ', who') + ' is in my ' + where + ' class.'
+      : 'I am reaching out on behalf of ' + c.by + ', who has ' + c.student + (grade ? ' (' + grade + ')' : '') + ' in ' + where + '.');
+    if (o.purpose === 'follow') lines.push('', 'I am following up on this. Is there any update, or anything we should be doing differently in class?');
+    lines.push('', (own ? 'Here is what I have been seeing:' : 'Here is what ' + by + ' has been seeing:'), c.seeing);
+    if (c.tried) lines.push('', (own ? 'What I have tried so far:' : 'What ' + by + ' has tried so far:'), c.tried);
+    if (c.ask) lines.push('', (own ? 'What I think would help:' : 'What ' + by + ' is hoping for:'), c.ask);
+    if (o.purpose === 'insight') lines.push('', 'Do you have any background that might help us support ' + first + '?');
+    if (o.purpose === 'meeting') lines.push('', 'Could we find a time to talk this through? I am happy to come to you.');
+    if (o.purpose === 'aware') lines.push('', 'No action is needed right now. I wanted you to have this on your radar in case you are hearing similar things.');
+    var qs = DRAFT_QUESTIONS.filter(function (q) { return o.questions.indexOf(q[0]) >= 0; }).map(function (q) { return '- ' + q[1].replace(/\{first\}/g, first); });
+    if (qs.length) lines.push('', qs.length === 1 ? 'One question:' : 'A few questions:', qs.join('\n'));
+    lines.push('', 'Thank you,', firstOf(o.from) || '');
+    return {
+      subject: 'Student concern: ' + initials + (c.grade ? ', grade ' + c.grade : '') + ' (' + where + ')',
+      body: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+    };
+  }
+
+  function draftPeople() {
+    var c = concernById(state.draft.id), list = state.boot.contacts.filter(function (k) { return k.email; }).map(function (k) {
+      return { key: k.email, name: k.name, label: k.name + ' · ' + k.role + (k.grades ? ' ' + k.grades : '') };
+    });
+    if (c && c.byEmail && !c.mine && !list.some(function (p) { return p.key === c.byEmail; })) list.push({ key: c.byEmail, name: c.by, label: c.by + ' · raised it' });
+    return list;
+  }
+  function composeDraft() {
+    var d = state.draft, c = concernById(d.id), people = draftPeople();
+    var names = people.filter(function (p) { return d.to.indexOf(p.key) >= 0; }).map(function (p) { return firstOf(p.name); });
+    var res = buildConcernEmail({ c: c, to: names, from: state.boot.me.name, purpose: d.purpose, questions: d.questions, dept: state.boot.department });
+    d.subject = res.subject; d.body = res.body; d.manual = false;
+  }
+  function gmailUrl(to, cc, subject, body) {
+    return 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(state.boot.me.email) + '&view=cm&fs=1&to=' + encodeURIComponent(to.join(',')) +
+      (cc.length ? '&cc=' + encodeURIComponent(cc.join(',')) : '') + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  }
+  /** The counselor for this grade, if the Contacts list has one. */
+  function defaultTo(c) {
+    var counselors = state.boot.contacts.filter(function (k) { return k.email && /counsel/i.test(k.role); });
+    var match = counselors.filter(function (k) { return c.grade && k.grades.split(/[^\dA-Za-z]+/).indexOf(String(c.grade)) >= 0; });
+    var pick = match.length ? match : counselors.filter(function (k) { return !k.grades; });
+    return pick.slice(0, 1).map(function (k) { return k.email; });
+  }
+
+  function draftCard() {
+    var d = state.draft, people = draftPeople();
+    if (!people.length) {
+      return '<div class="card"><h3>Draft an email</h3><p class="muted">Add the counselors and administrators on the Admin page first, with their email addresses.</p><button class="btn" data-page="admin">Go to Admin</button></div>';
+    }
+    var opts = people.map(function (p) { return [p.key, p.label]; });
+    var ccOpts = opts.filter(function (o) { return d.to.indexOf(o[0]) < 0; });
+    var url = gmailUrl(d.to, d.cc.filter(function (e) { return d.to.indexOf(e) < 0; }), d.subject, d.body);
+    return '<div class="card now" id="draftCard"><h3>Draft an email</h3>' +
+      '<div class="sub">To</div>' + chipPick('draft', 'to', opts, 'To') +
+      (ccOpts.length ? '<div class="sub">Copy in</div>' + chipPick('draft', 'cc', ccOpts, 'Copy in') : '') +
+      '<div class="sub">What are you asking for?</div>' + segPick('draft', 'purpose', DRAFT_PURPOSE, 'What are you asking for') +
+      '<div class="sub">Questions to include</div>' + chipPick('draft', 'questions', DRAFT_QUESTIONS.map(function (q) { return [q[0], DRAFT_QUESTION_LABELS[q[0]]]; }), 'Questions to include') +
+      inp('draft', 'subject', { label: 'Subject', help: 'Initials only, so the student\'s name is not in inbox previews.' }) +
+      inp('draft', 'body', { type: 'textarea', label: 'Message', rows: 20, help: 'Change anything you like. It opens in Gmail for a last look before you send it.' }) +
+      (d.manual ? '<button class="btn sm" data-act="redraft" style="margin-top:8px">Rewrite it from my choices</button>' : '') +
+      '<div class="btns" style="margin-top:16px"><a class="btn primary' + (d.to.length ? '' : ' disabledlink') + '" href="' + esc(url) + '" target="_blank" rel="noopener" data-act="openGmail"' + (d.to.length ? '' : ' aria-disabled="true"') + '>Open in Gmail</a>' +
+      '<button class="btn" data-act="copyDraft">Copy the text</button><button class="btn" data-act="closeDraft">Close</button></div>' +
+      (d.to.length ? '' : '<div class="help" style="margin-top:8px">Choose who it is going to.</div>') + '</div>';
+  }
+
+  function concernAdminView(c) {
+    var b = state.boot, f = state.concernEdit;
+    var html = '<button class="back" data-act="closeConcern">← All concerns</button>' +
+      '<div class="card"><div class="row"><div><h2 style="margin:0;font-size:22px">' + esc(c.student) + '</h2><div class="muted">' + concernMeta(c) + '</div></div><div>' + concernPills(c) + '</div></div>' +
+      concernBody(c) + (c.log ? '<div class="sub">Emails</div><div class="mdbox small muted">' + md(c.log) + '</div>' : '') + '</div>';
+    html += state.draft && state.draft.id === c.id ? draftCard()
+      : '<div class="btns" style="margin:12px 0"><button class="btn primary" data-act="startDraft">Draft an email to a counselor</button></div>';
+    html += '<div class="card"><h3>Follow-up</h3><div class="sub" style="margin-top:6px">Status</div>' + segPick('concernEdit', 'status', b.lists.status, 'Status') +
+      inp('concernEdit', 'reply', { type: 'textarea', label: c.mine ? 'Outcome' : 'Note back to ' + firstOf(c.by), rows: 3, help: c.mine ? '' : firstOf(c.by) + ' sees this in the app.' }) +
+      inp('concernEdit', 'leadNotes', { type: 'textarea', label: 'Your private notes', rows: 3, help: 'Only team leaders see these.' }) +
+      (c.mine ? '' : '<label class="inline" style="margin-top:12px"><input type="checkbox" data-form="concernEdit" data-k="notify"' + (f.notify ? ' checked' : '') + '> Email ' + esc(firstOf(c.by)) + ' that there is an update (no details in the email)</label>') +
+      '<div class="row" style="margin-top:16px"><div class="btns"><button class="btn primary" data-act="saveConcernEdit">Save</button></div>' +
+      '<details class="more"><summary>More</summary><div class="btns" style="margin-top:4px"><button class="btn sm" data-act="editConcern" data-id="' + esc(c.id) + '">Edit what was written</button>' +
+      '<button class="btn sm" data-act="deleteConcern">Delete this concern</button></div></details></div></div>';
+    if (state.concernForm) html += concernFormCard();
+    return html;
+  }
+
+  /* ---------- documents ---------- */
+  var KIND = { folder: 'Folder', doc: 'Doc', sheet: 'Sheet', slides: 'Slides', form: 'Form', pdf: 'PDF', image: 'Image', video: 'Video', file: 'File' };
+  function loadDocs(refresh) {
+    state.docs.status = 'loading';
+    call('getDocs', { refresh: !!refresh }).then(function (res) {
+      state.docs.status = 'ready'; state.docs.data = res;
+      if (state.page === 'docs') render();
+    }).catch(function (e) {
+      state.docs.status = 'ready'; state.docs.data = { configured: true, items: [], error: e.message };
+      if (state.page === 'docs') render();
+    });
+  }
+  function linkFormCard() {
+    var f = state.linkForm, cats = [];
+    state.boot.links.forEach(function (l) { if (cats.indexOf(l.category) < 0) cats.push(l.category); });
+    return '<div class="card now"><h3>' + (f.row ? 'Edit link' : 'Pin a link') + '</h3><div class="grid2">' +
+      '<div>' + inp('linkForm', 'title', { label: 'Name', ph: 'Grading guidelines' }) + '</div>' +
+      '<div>' + inp('linkForm', 'category', { label: 'Group', ph: 'Grading, Schedules, Forms…', list: 'linkCats' }) + '<datalist id="linkCats">' + cats.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div></div>' +
+      inp('linkForm', 'url', { label: 'Link', ph: 'Paste it from the address bar' }) +
+      inp('linkForm', 'note', { label: 'Note (optional)' }) +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveLink">Save</button>' + (f.row ? '<button class="btn" data-act="removeLink">Remove</button>' : '') + '<button class="btn" data-act="closeForms">Cancel</button></div></div>';
+  }
+  function docRow(it, showPath) {
+    var inApp = it.kind === 'folder';
+    var full = (it.path ? it.path + ' / ' : '') + it.name;
+    return '<tr><td style="width:64px"><span class="kind k-' + it.kind + '">' + KIND[it.kind] + '</span></td><td>' +
+      (inApp ? '<button class="linkbtn" style="padding:0;text-align:left;font-weight:600" data-act="docPath" data-path="' + esc(full) + '">' + esc(it.name) + '</button>' : link(it.url, esc(it.name), 'doclink')) +
+      (showPath && it.path ? '<div class="muted small">in ' + esc(it.path) + '</div>' : '') + '</td>' +
+      '<td class="muted small" style="text-align:right;white-space:nowrap">' + (inApp ? link(it.url, 'Open in Drive') : it.updated ? esc(pretty(it.updated)) : '') + '</td></tr>';
+  }
+  function docsView() {
+    var b = state.boot, admin = b.me.isAdmin, html = '';
+    if (state.linkForm && admin) html += linkFormCard();
+    html += '<div class="row"><h2 style="margin:6px 0">Pinned</h2>' + (admin && !state.linkForm ? '<button class="btn sm" data-act="newLink">Pin a link</button>' : '') + '</div>';
+    var groups = {}, order = [];
+    b.links.forEach(function (l) { if (!groups[l.category]) { groups[l.category] = []; order.push(l.category); } groups[l.category].push(l); });
+    var extra = (b.archiveUrl ? '<div class="pin">' + link(b.archiveUrl, 'Meeting notes from before this app', 'doclink') + '<div class="muted small">Google Doc</div></div>' : '');
+    html += order.length || extra ? '<div class="card">' + order.map(function (cat) {
+      return '<div class="sub" style="margin-top:4px">' + esc(cat) + '</div><div class="pins">' + groups[cat].map(function (l) {
+        return '<div class="pin">' + link(l.url, esc(l.title), 'doclink') + (l.note ? '<div class="muted small">' + esc(l.note) + '</div>' : '') +
+          (admin ? '<button class="linkbtn small" style="padding:0;display:block" data-act="editLink" data-row="' + l.row + '">Edit</button>' : '') + '</div>';
+      }).join('') + '</div>';
+    }).join('') + (extra ? '<div class="sub" style="margin-top:' + (order.length ? 14 : 4) + 'px">Meetings</div><div class="pins">' + extra + '</div>' : '') + '</div>'
+      : '<div class="card muted">Nothing pinned yet.' + (admin ? ' Pin the documents people ask for most.' : '') + '</div>';
+
+    html += '<div class="row" style="margin-top:22px"><h2 style="margin:0">Shared Drive folder</h2>' + (b.driveUrl ? link(b.driveUrl, 'Open in Drive', 'btn sm') : '') + '</div>';
+    var d = state.docs;
+    if (!b.driveUrl) return html + '<div class="card muted">' + (admin ? 'Paste the link to the team\'s shared folder on the Admin page and its contents will be listed here.' : 'The shared folder has not been linked yet.') + '</div>';
+    if (d.status !== 'ready') return html + '<div class="card muted">Looking through the folder…</div>';
+    if (d.data.error) return html + '<div class="note warn">' + esc(d.data.error) + '</div>';
+    var items = d.data.items || [], q = norm(d.q);
+    html += '<input type="search" id="docSearch" data-form="docs" data-k="q" data-rerender-live value="' + esc(d.q) + '" placeholder="Search ' + items.length + ' files and folders by name" aria-label="Search the shared folder" style="margin-top:10px">';
+    var rows;
+    if (q) {
+      var words = q.split(' ');
+      rows = items.filter(function (it) { var hay = norm(it.name + ' ' + it.path); return words.every(function (w) { return hay.indexOf(w) >= 0; }); });
+      html += '<div class="card">' + (rows.length ? '<table class="list">' + rows.slice(0, 80).map(function (it) { return docRow(it, true); }).join('') + '</table>' +
+        (rows.length > 80 ? '<div class="muted small">Showing the first 80. Keep typing to narrow it down.</div>' : '') : '<span class="muted">Nothing in the folder has "' + esc(d.q) + '" in its name.</span>') + '</div>';
+    } else {
+      var crumbs = d.path ? d.path.split(' / ') : [];
+      html += '<div class="crumbs"><button class="linkbtn" data-act="docPath" data-path="">' + esc(d.data.rootName || 'Shared folder') + '</button>' + crumbs.map(function (c, i) {
+        return ' <span class="muted">/</span> <button class="linkbtn" data-act="docPath" data-path="' + esc(crumbs.slice(0, i + 1).join(' / ')) + '">' + esc(c) + '</button>';
+      }).join('') + '</div>';
+      rows = items.filter(function (it) { return it.path === d.path; }).sort(function (x, y) {
+        return (x.kind === 'folder') !== (y.kind === 'folder') ? (x.kind === 'folder' ? -1 : 1) : (norm(x.name) < norm(y.name) ? -1 : 1);
+      });
+      html += '<div class="card">' + (rows.length ? '<table class="list">' + rows.map(function (it) { return docRow(it, false); }).join('') + '</table>' : '<span class="muted">This folder is empty.</span>') + '</div>';
+    }
+    return html + '<div class="muted small">' + (d.data.truncated ? 'The folder is large, so only part of it is listed. ' : '') + 'New files can take up to 15 minutes to appear. <button class="linkbtn small" style="padding:0" data-act="refreshDocs">Refresh now</button></div>';
+  }
+
+  /* ---------- admin ---------- */
+  function teamAdminView() {
+    var b = state.boot, s = b.settings, html = '';
+    var noEmail = b.teachers.filter(function (t) { return t.active && !t.email; });
+    var anyOn = s['Emails enabled'] || s['Meeting emails enabled'] || s['Task emails enabled'];
+    var notes = [];
+    if (!anyOn) notes.push('<b>All automatic emails are off.</b> Switch them on below once the addresses are in.');
+    else if (!b.triggerInstalled) notes.push('<b>The morning timer is missing</b>, so no emails will go out. In the sheet, choose UA Team → Set up / repair.');
+    if (noEmail.length) notes.push(noEmail.length + (noEmail.length === 1 ? ' person has' : ' people have') + ' no email address yet.');
+    if (!s['App URL']) notes.push('Paste the web app link into <b>App link</b> under Settings so emails can link back here.');
+    if (b.concernsError) notes.push(esc(b.concernsError));
+    if (notes.length) html += '<div class="note warn">' + notes.join(' ') + '</div>';
+
+    // Team
+    html += '<h2 style="margin-top:6px">Team</h2><div class="card"><table class="list"><tbody>';
+    var editForm = function (i, t) {
+      return '<tr data-trow="' + i + '"><td colspan="2"><div class="grid3">' +
+        '<div><input type="text" data-f="name" value="' + esc(t.name) + '" placeholder="Name' + (b.hasSotw ? ', as in the Owner column' : '') + '" aria-label="Name"></div>' +
+        '<div><input type="email" data-f="email" value="' + esc(t.email) + '" placeholder="name@school.org" aria-label="Email"></div>' +
+        '<div><input type="text" data-f="subject" value="' + esc(t.subject || '') + '" placeholder="Subject" aria-label="Subject"></div></div>' +
+        '<div class="row" style="margin-top:10px"><div class="btns" style="align-items:center">' +
+        '<select data-f="role" aria-label="Role" style="width:auto"><option value="Teacher"' + (t.role !== 'Admin' ? ' selected' : '') + '>Teacher</option><option value="Admin"' + (t.role === 'Admin' ? ' selected' : '') + '>Team leader</option></select>' +
+        '<label class="inline"><input type="checkbox" data-f="active"' + (t.active ? ' checked' : '') + '> Can open the app</label></div>' +
+        '<div class="btns"><button class="btn sm primary" data-admin="saveTeacher" data-i="' + i + '">Save</button>' +
+        (i === 'new' ? '' : '<button class="btn sm" data-admin="removeTeacher" data-i="' + i + '">Remove</button>') +
+        '<button class="btn sm" data-admin="cancelTeacher">Cancel</button></div></div></td></tr>';
+    };
+    b.teachers.forEach(function (t, i) {
+      if (state.editTeacher === i) { html += editForm(i, t); return; }
+      html += '<tr><td><b>' + esc(t.name) + '</b>' + (t.subject ? ' <span class="muted">· ' + esc(t.subject) + '</span>' : '') + (t.role === 'Admin' ? ' <span class="pill">Team leader</span>' : '') + (t.active ? '' : ' <span class="pill plain">Off</span>') +
+        '<div class="small ' + (t.email ? 'muted' : '') + '">' + (t.email ? esc(t.email) : '<span class="pill warn">No email yet</span>') + '</div></td>' +
+        '<td style="text-align:right"><button class="btn sm" data-admin="editTeacher" data-i="' + i + '">Edit</button></td></tr>';
+    });
+    if (state.editTeacher === 'new') html += editForm('new', { name: '', email: '', role: 'Teacher', active: true, subject: '' });
+    html += '</tbody></table>' + (state.editTeacher === 'new' ? '' : '<button class="btn sm" data-admin="editTeacher" data-i="new" style="margin-top:8px">Add a person</button>') +
+      '<div class="help" style="margin-top:8px">Team leaders can schedule meetings, assign tasks and see every student concern.</div></div>';
+
+    // Contacts
+    html += '<h2>Counselors and administrators</h2><div class="card"><div class="muted small" style="margin-bottom:6px">Who you email about student concerns. The grade decides which counselor a draft is addressed to.</div><table class="list"><tbody>';
+    b.contacts.forEach(function (k) {
+      html += '<tr><td><b>' + esc(k.name) + '</b> <span class="muted">· ' + esc(k.role) + (k.grades ? ' · grade ' + esc(k.grades) : '') + '</span>' +
+        '<div class="small ' + (k.email ? 'muted' : '') + '">' + (k.email ? esc(k.email) : '<span class="pill warn">No email yet</span>') + '</div></td>' +
+        '<td style="text-align:right"><button class="btn sm" data-act="editContact" data-row="' + k.row + '">Edit</button></td></tr>';
+    });
+    html += '</tbody></table>';
+    if (state.contactForm) {
+      var f = state.contactForm;
+      html += '<div class="step current" style="margin-top:10px"><div class="grid2"><div>' + inp('contactForm', 'name', { label: 'Name' }) + '</div><div>' + inp('contactForm', 'email', { type: 'email', label: 'Email' }) + '</div></div>' +
+        '<div class="grid2"><div>' + inp('contactForm', 'role', { type: 'select', label: 'Role', options: b.lists.roles }) + '</div><div>' + inp('contactForm', 'grades', { label: 'Grades (blank for all)', ph: '7' }) + '</div></div>' +
+        '<div class="btns" style="margin-top:14px"><button class="btn primary" data-act="saveContact">Save</button>' + (f.row ? '<button class="btn" data-act="removeContact">Remove</button>' : '') + '<button class="btn" data-act="closeForms">Cancel</button></div></div>';
+    } else html += '<button class="btn sm" data-act="newContact" style="margin-top:8px">Add a person</button>';
+    html += '</div>';
+
+    // Emails
+    var sayDays = function (v, last) {
+      var days = String(v).split(/[,\s]+/).filter(function (x) { return x !== '' && !isNaN(+x); }).map(Number);
+      return days.map(function (d) { return d === 0 ? last : d === 1 ? 'the day before' : d + ' days before'; }).join(', then ');
+    };
+    var sw = function (k, label, help) {
+      return '<label class="inline" style="margin-top:10px"><input type="checkbox" data-set="' + k + '"' + (s[k] ? ' checked' : '') + '> ' + label + '</label><div class="muted small" style="margin:2px 0 0 26px">' + help + '</div>';
+    };
+    html += '<h2>Automatic emails</h2><div class="card"><div class="muted small">Sent around 7 each morning.</div>' +
+      sw('Meeting emails enabled', 'Meeting reminders', 'To everyone, ' + esc(sayDays(s['Meeting reminder days'], 'that morning')) + ', with the agenda and each person\'s open tasks.') +
+      sw('Task emails enabled', 'Task reminders', 'To whoever has a task open: when it is new, ' + esc(sayDays(s['Task reminder days'], 'the day it is due')) + ', and when it is overdue. You get a summary on Mondays.') +
+      (b.hasSotw ? sw('Emails enabled', 'Student of the Week and Month reminders', 'Weekly pick: ' + esc(sayDays(s['SOTW reminder days'], 'the morning it is due')) + '. Monthly pick: ' + esc(sayDays(s['SOTM reminder days'], 'the morning it is due')) + '.') : '') +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-admin="saveSettings">Save</button><button class="btn" data-admin="test">Send me a test email</button>' +
+      '<button class="btn" data-admin="runNow">Send today\'s emails now</button></div></div>';
+
+    // Settings
+    var LABELS = { 'App URL': 'App link', 'Coordinator name': 'Team leader name', 'Coordinator email': 'Team leader email' };
+    var group = function (title, keys) {
+      return '<div class="sub">' + title + '</div>' + keys.map(function (k) {
+        return '<label>' + esc(LABELS[k] || k) + '<div class="help">' + esc(b.settingHelp[k] || '') + '</div></label><input type="text" data-set="' + esc(k) + '" value="' + esc(s[k]) + '"' +
+          (k === 'App URL' && !s[k] && b.detectedAppUrl ? ' placeholder="' + esc(b.detectedAppUrl) + '"' : '') + '>';
+      }).join('');
+    };
+    html += '<h2>Settings</h2><div class="card">' +
+      group('General', ['Coordinator name', 'Coordinator email', 'Department name', 'App URL', 'School year start']) +
+      group('Meetings', ['Meeting start time', 'Meeting end time', 'Meeting location', 'Meeting reminder days', 'Earlier meeting notes link']) +
+      group('Tasks', ['Task reminder days']) +
+      group('Documents', ['Shared Drive folder link']) +
+      (b.hasSotw ? group('Student of the Week and Month', ['SOTW reminder days', 'SOTM reminder days', 'SOTW form link', 'SOTW form pre-filled template', 'SOTM school sheet URL']) : '') +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-admin="saveSettings">Save</button>' +
+      (b.sheetUrl ? link(b.sheetUrl, 'Open the team sheet', 'btn') : '') +
+      (b.concernsSheetUrl ? link(b.concernsSheetUrl, 'Open the private concerns sheet', 'btn') : '') + '</div></div>';
+    return html;
+  }
+
+  /* ---------- actions ---------- */
+  function go(page) {
+    state.page = page; state.editing = null; state.submit = null;
+    if (page !== 'meetings') { state.meetingId = null; state.notesEdit = null; }
+    if (page !== 'concerns') { state.concernId = null; state.draft = null; }
+    closeForms();
+    if (page === 'docs' && state.boot.driveUrl && state.docs.status === 'idle') loadDocs(false);
+    render(); window.scrollTo(0, 0);
+  }
+  function closeForms() { state.meetingForm = null; state.seriesForm = null; state.taskForm = null; state.concernForm = null; state.linkForm = null; state.contactForm = null; }
+  function openMeeting(id, focus) {
+    state.page = 'meetings'; state.meetingId = id; state.notesEdit = null; state.agendaNew = { text: '' }; closeForms();
+    render(); window.scrollTo(0, 0);
+    if (focus) { var el = document.getElementById(focus); if (el) el.focus(); }
+  }
+  function openConcern(id) {
+    var c = concernById(id);
+    if (!c) return;
+    state.page = 'concerns'; state.concernId = id; state.draft = null; closeForms();
+    state.concernEdit = { status: c.status, reply: c.reply || '', leadNotes: c.leadNotes || '', notify: !c.mine };
+    render(); window.scrollTo(0, 0);
+  }
+  function blankConcern() {
+    var mine = state.boot.people.filter(function (p) { return norm(p.name) === norm(me().name); })[0];
+    return { id: '', student: '', grade: '', klass: (mine && mine.subject) || '', category: 'Academic', urgency: 'Routine', seeing: '', tried: '', ask: '' };
+  }
+
+  var ACTIONS = {
+    pick: function (el) {
+      var f = el.getAttribute('data-form');
+      state[f][el.getAttribute('data-k')] = el.getAttribute('data-v');
+      if (f === 'draft') composeDraft();
+      render();
+    },
+    toggle: function (el) {
+      var f = el.getAttribute('data-form'), list = state[f][el.getAttribute('data-k')], v = el.getAttribute('data-v'), at = list.indexOf(v);
+      if (at >= 0) list.splice(at, 1); else list.push(v);
+      if (f === 'taskForm' && at < 0) {      // "Everyone" and named people do not mix
+        if (v === 'Everyone') list.splice(0, list.length, 'Everyone');
+        else if (list.indexOf('Everyone') >= 0) list.splice(list.indexOf('Everyone'), 1);
+      }
+      if (f === 'draft') {
+        if (el.getAttribute('data-k') === 'to') state.draft.cc = state.draft.cc.filter(function (e) { return state.draft.to.indexOf(e) < 0; });
+        if (!state.draft.manual) composeDraft();
+      }
+      render();
+    },
+    closeForms: function () { closeForms(); render(); },
+
+    openMeeting: function (el) { openMeeting(el.getAttribute('data-id'), el.getAttribute('data-focus')); },
+    closeMeeting: function () { state.meetingId = null; state.notesEdit = null; closeForms(); render(); },
+    calNav: function (el) {
+      var d = new Date(Date.UTC(state.cal.y, state.cal.m + (+el.getAttribute('data-v')), 1));
+      state.cal = { y: d.getUTCFullYear(), m: d.getUTCMonth() }; render();
+    },
+    calDay: function (el) {
+      var ymd = el.getAttribute('data-date');
+      var m = state.boot.meetings.filter(function (x) { return x.date === ymd && !x.cancelled; })[0] || state.boot.meetings.filter(function (x) { return x.date === ymd; })[0];
+      if (m) return openMeeting(m.id);
+      if (me().isAdmin) ACTIONS.newMeeting(null, ymd);
+    },
+    newMeeting: function (el, ymd) {
+      var d = state.boot.meetingDefaults;
+      closeForms();
+      state.meetingForm = { id: '', date: ymd || '', start: d.start, end: d.end, location: d.location, title: '' };
+      render(); window.scrollTo(0, 0);
+    },
+    editMeeting: function () {
+      var m = meetingById(state.meetingId);
+      closeForms();
+      state.meetingForm = { id: m.id, date: m.date, start: m.start, end: m.end, location: m.location, title: m.title };
+      render();
+    },
+    saveMeeting: function () {
+      var f = state.meetingForm;
+      if (!f.date) return toast('Pick a date for the meeting.', true);
+      act('adminSaveMeeting', f, function (res) {
+        state.meetingForm = null;
+        var p = f.date.split('-'); state.cal = { y: +p[0], m: +p[1] - 1 };
+        if (!f.id && res.id) { state.meetingId = res.id; state.agendaNew = { text: '' }; }
+      });
+    },
+    newSeries: function () {
+      var b = state.boot, d = b.meetingDefaults, last = b.meetings.filter(function (m) { return !m.cancelled; }).pop();
+      var first = last && last.date >= b.today ? addDays(last.date, 14) : b.today;
+      if (!(last && last.date >= b.today)) while (utc(first).getUTCDay() !== 1) first = addDays(first, 1);
+      var y = +b.today.slice(0, 4) + (+b.today.slice(5, 7) >= 7 ? 1 : 0);
+      closeForms();
+      state.seriesForm = { first: first, every: 2, until: y + '-06-15', start: d.start, end: d.end, location: d.location, skip: [] };
+      render();
+    },
+    saveSeries: function () {
+      var f = state.seriesForm;
+      var dates = seriesDates(f).filter(function (d) { return f.skip.indexOf(d) < 0; });
+      act('adminAddMeetings', { dates: dates, start: f.start, end: f.end, location: f.location }, function () { state.seriesForm = null; });
+    },
+    moreMeetings: function () { state.moreMeetings = true; render(); },
+    morePast: function () { state.morePast = true; render(); },
+    editNotes: function () {
+      var m = meetingById(state.meetingId);
+      closeForms();
+      state.notesEdit = { id: m.id, goals: m.goals, leaderNotes: m.leaderNotes, agenda: m.agenda, minutes: m.minutes, next: m.next, attendees: m.attendees.slice(), baseAgenda: m.agenda };
+      render();
+    },
+    cancelNotes: function () { state.notesEdit = null; render(); },
+    saveNotes: function () { act('adminSaveNotes', state.notesEdit, function () { state.notesEdit = null; }); },
+    agendaTick: function (el) {
+      var m = meetingById(state.meetingId), i = +el.getAttribute('data-i'), p = noteLine(m.agenda.split('\n')[i]);
+      act('adminToggleAgenda', { id: m.id, index: i, text: p.text, done: !p.done });
+    },
+    addAgenda: function () {
+      var text = state.agendaNew.text.trim();
+      if (!text) return toast('Type what you would like to talk about.', true);
+      act('addAgendaItem', { id: state.meetingId, text: text }, function () { state.agendaNew = { text: '' }; });
+    },
+    carryOver: function () {
+      var m = meetingById(state.meetingId), prev = prevMeeting(m);
+      var have = m.agenda.split('\n').map(function (l) { return noteLine(l).text; });
+      var lines = prev.next.split('\n').filter(function (l) { return l.trim() && have.indexOf(noteLine(l).text) < 0; })
+        .map(function (l) { return /^\s*[-*•]\s/.test(l) ? l : '- ' + l.trim(); });
+      if (!lines.length) return toast('Those are already on the agenda.');
+      act('adminSaveNotes', { id: m.id, goals: m.goals, leaderNotes: m.leaderNotes, agenda: (m.agenda ? m.agenda + '\n' : '') + lines.join('\n'), minutes: m.minutes, next: m.next, attendees: m.attendees });
+    },
+    emailMeeting: function (el) {
+      var kind = el.getAttribute('data-kind'), n = state.boot.teachers.filter(function (t) { return t.active && t.email; }).length;
+      if (confirm(kind === 'notes' ? 'Email the minutes and action items to all ' + n + ' people on the team?' : 'Email a reminder with the agenda to all ' + n + ' people on the team now?')) {
+        act('adminEmailMeeting', { id: state.meetingId, kind: kind });
+      }
+    },
+    cancelMeeting: function () {
+      var m = meetingById(state.meetingId);
+      if (m.cancelled) return act('adminCancelMeeting', { id: m.id, cancelled: false });
+      if (!confirm('Cancel the meeting on ' + fullDate(m.date) + '?')) return;
+      var tell = m.date >= state.boot.today && confirm('Email the team that it is cancelled?\n\nOK = send the email. Cancel = do not email anyone.');
+      act('adminCancelMeeting', { id: m.id, cancelled: true, email: tell });
+    },
+    deleteMeeting: function () {
+      var m = meetingById(state.meetingId);
+      if (confirm('Delete the meeting on ' + fullDate(m.date) + ' and its notes? This cannot be undone.')) act('adminDeleteMeeting', { id: m.id }, function () { state.meetingId = null; });
+    },
+
+    showAllTasks: function () { state.taskFilter = 'all'; go('tasks'); },
+    taskFilter: function (el) { state.taskFilter = el.getAttribute('data-v'); render(); },
+    toggleDoneTasks: function () { state.showDoneTasks = !state.showDoneTasks; },
+    newTask: function (el) {
+      closeForms();
+      state.taskForm = { id: '', title: '', details: '', assignees: [], due: '', meetingId: (el && el.getAttribute('data-meeting')) || '' };
+      render();
+      var t = document.getElementById('taskForm_title'); if (t) t.focus();
+    },
+    editTask: function (el) {
+      var t = taskById(el.getAttribute('data-id'));
+      closeForms();
+      state.taskForm = { id: t.id, title: t.title, details: t.details, assignees: t.assignees.slice(), due: t.due, meetingId: meetingViewOpen() ? t.meetingId : '' };
+      render();
+      var card = document.getElementById('taskForm'); if (card) card.scrollIntoView({ block: 'center' });
+    },
+    saveTask: function () {
+      var f = state.taskForm;
+      if (!f.title.trim()) return toast('Type what needs doing.', true);
+      if (!f.assignees.length) return toast('Choose who this is for.', true);
+      act('adminSaveTask', f, function () { state.taskForm = null; });
+    },
+    taskDone: function (el) { act('setTaskDone', { id: el.getAttribute('data-id'), done: !!el.getAttribute('data-done') }); },
+    taskDoneFor: function (el) { act('setTaskDone', { id: el.getAttribute('data-id'), done: !!el.getAttribute('data-done'), who: el.getAttribute('data-who') }); },
+    remindTask: function (el) {
+      var t = taskById(el.getAttribute('data-id'));
+      if (confirm('Email a reminder to ' + joinAnd(taskPending(t).map(firstOf)) + ' now?')) act('adminRemindTask', { id: t.id });
+    },
+    deleteTask: function (el) {
+      var t = taskById(el.getAttribute('data-id'));
+      if (confirm('Delete "' + t.title + '"?')) act('adminDeleteTask', { id: t.id });
+    },
+
+    newConcern: function () {
+      state.page = 'concerns'; state.concernId = null; state.draft = null; state.editing = null; closeForms();
+      state.concernForm = blankConcern();
+      render(); window.scrollTo(0, 0);
+      var s = document.getElementById('concernForm_student'); if (s) s.focus();
+    },
+    editConcern: function (el) {
+      var c = concernById(el.getAttribute('data-id'));
+      closeForms();
+      state.concernForm = { id: c.id, student: c.student, grade: c.grade, klass: c.klass, category: c.category, urgency: c.urgency, seeing: c.seeing, tried: c.tried, ask: c.ask };
+      render();
+      var s = document.getElementById('concernForm_student'); if (s) s.scrollIntoView({ block: 'center' });
+    },
+    saveConcern: function () {
+      var f = state.concernForm;
+      if (!f.student.trim()) return toast('Add the student\'s name.', true);
+      if (!f.seeing.trim()) return toast('Describe what you are seeing.', true);
+      act('saveConcern', f, function () { state.concernForm = null; if (state.draft) composeDraft(); });
+    },
+    concernFilter: function (el) { state.concernFilter = el.getAttribute('data-v'); render(); },
+    openConcern: function (el) { openConcern(el.getAttribute('data-id')); },
+    closeConcern: function () { state.concernId = null; state.draft = null; closeForms(); render(); },
+    saveConcernEdit: function () {
+      var f = state.concernEdit;
+      act('adminUpdateConcern', { id: state.concernId, status: f.status, reply: f.reply, leadNotes: f.leadNotes, notify: !!f.notify });
+    },
+    deleteConcern: function () {
+      var c = concernById(state.concernId);
+      if (confirm('Delete the concern about ' + c.student + '? This cannot be undone.')) act('adminDeleteConcern', { id: c.id }, function () { state.concernId = null; state.draft = null; });
+    },
+    startDraft: function () {
+      var c = concernById(state.concernId);
+      state.draft = { id: c.id, to: defaultTo(c), cc: [], purpose: 'insight', questions: [], subject: '', body: '', manual: false };
+      composeDraft(); render();
+      var card = document.getElementById('draftCard'); if (card) card.scrollIntoView({ block: 'start' });
+    },
+    redraft: function () { composeDraft(); render(); },
+    closeDraft: function () { state.draft = null; render(); },
+    copyDraft: function () { copyString('Subject: ' + state.draft.subject + '\n\n' + state.draft.body); },
+    openGmail: function (el, e) {
+      var d = state.draft;
+      if (!d.to.length) { e.preventDefault(); return toast('Choose who it is going to.', true); }
+      // The link opens on its own; this only notes on the concern who the draft went to.
+      var names = draftPeople().filter(function (p) { return d.to.indexOf(p.key) >= 0 || d.cc.indexOf(p.key) >= 0; }).map(function (p) { return p.name; });
+      act('adminLogConcernEmail', { id: d.id, to: names }, function () { var c = concernById(d.id); if (c && state.concernEdit) state.concernEdit.status = c.status; });
+      return true;
+    },
+
+    newLink: function () { closeForms(); state.linkForm = { row: 0, expect: '', title: '', url: '', category: '', note: '' }; render(); },
+    editLink: function (el) {
+      var l = state.boot.links.filter(function (x) { return String(x.row) === el.getAttribute('data-row'); })[0];
+      closeForms(); state.linkForm = { row: l.row, expect: l.title, title: l.title, url: l.url, category: l.category, note: l.note }; render(); window.scrollTo(0, 0);
+    },
+    saveLink: function () { act('adminSaveLink', state.linkForm, function () { state.linkForm = null; }); },
+    removeLink: function () { if (confirm('Remove "' + state.linkForm.expect + '" from the pinned links?')) act('adminRemoveLink', state.linkForm, function () { state.linkForm = null; }); },
+    docPath: function (el) { state.docs.path = el.getAttribute('data-path'); state.docs.q = ''; render(); },
+    refreshDocs: function () { loadDocs(true); render(); },
+
+    newContact: function () { closeForms(); state.contactForm = { row: 0, expect: '', name: '', role: 'Counselor', email: '', grades: '' }; render(); },
+    editContact: function (el) {
+      var k = state.boot.contacts.filter(function (x) { return String(x.row) === el.getAttribute('data-row'); })[0];
+      closeForms(); state.contactForm = { row: k.row, expect: k.name, name: k.name, role: k.role, email: k.email, grades: k.grades, notes: k.notes }; render();
+    },
+    saveContact: function () { act('adminSaveContact', state.contactForm, function () { state.contactForm = null; }); },
+    removeContact: function () { if (confirm('Remove ' + state.contactForm.expect + '?')) act('adminRemoveContact', state.contactForm, function () { state.contactForm = null; }); }
+  };
+
+
+  /* ---------- events ---------- */
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act],[data-page],[data-admin],[data-pick],[data-tab],[data-open],[data-filter],[data-trait],[data-pronoun],[data-usename],#back,#draft,#save,#submit,#togglePast');
+    if (!el) return;
+    if (el.hasAttribute('data-act')) { if (state.busy) return; ACTIONS[el.getAttribute('data-act')](el, e); }
+    else if (el.hasAttribute('data-page')) go(el.getAttribute('data-page'));
+    else if (el.hasAttribute('data-admin')) adminAction(el);
+    else if (el.hasAttribute('data-tab')) { state.tab = el.getAttribute('data-tab'); render(); }
+    else if (el.hasAttribute('data-open')) { state.page = 'sotw'; openEditor(el.getAttribute('data-open')); }
+    else if (el.hasAttribute('data-filter')) { state.filter = el.getAttribute('data-filter'); render(); }
+    else if (el.hasAttribute('data-trait')) {
+      readEditor();
+      var id = el.getAttribute('data-trait'), list = state.editing.traits, at = list.indexOf(id);
+      if (at >= 0) list.splice(at, 1); else list.push(id);
+      el.setAttribute('aria-pressed', String(at < 0));
+      autoDraft();
+    }
+    else if (el.hasAttribute('data-pronoun')) {
+      readEditor();
+      state.editing.pronoun = el.getAttribute('data-pronoun');
+      app.querySelectorAll('[data-pronoun]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); });
+      autoDraft();
+    }
+    else if (el.hasAttribute('data-usename')) {
+      readEditor();
+      state.editing.student = el.getAttribute('data-usename');
+      if (!state.editing.nickTouched) state.editing.nick = state.editing.student.split(/\s+/)[0];
+      render();
+      autoDraft();
+    }
+    else if (el.hasAttribute('data-pick')) { if (state.submit.sel !== el.getAttribute('data-pick')) { state.submit.sel = el.getAttribute('data-pick'); render(); } }
+    else if (el.id === 'back') { state.editing = null; render(); }
+    else if (el.id === 'draft') draft();
+    else if (el.id === 'save') save(false);
+    else if (el.id === 'submit') save(true);
+    else if (el.id === 'togglePast') { state.showPast = !state.showPast; render(); }
+  });
+  app.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.hasAttribute && el.hasAttribute('data-reassign') && el.value) {
+      var a = byId(el.getAttribute('data-reassign'));
+      if (confirm('Give ' + kind(a) + ', grade ' + a.grade + ' (due ' + pretty(a.due) + ') to ' + el.value + '?')) {
+        act('adminReassign', { id: a.id, expect: { owner: a.owner, due: a.due }, owner: el.value });
+      } else el.value = '';
+    }
+  });
+  // Every team form field writes straight into state, so a re-render never loses typing.
+  app.addEventListener('input', function (e) {
+    var el = e.target, f = el.getAttribute && el.getAttribute('data-form');
+    if (!f || !state[f]) return;
+    var k = el.getAttribute('data-k');
+    state[f][k] = el.type === 'checkbox' ? el.checked : el.value;
+    if (f === 'draft' && (k === 'body' || k === 'subject')) state.draft.manual = true;
+    if (el.hasAttribute('data-rerender-live')) {
+      var pos = el.selectionStart, id = el.id;
+      render();
+      var again = document.getElementById(id);
+      if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) { /* not a text box */ } }
+    }
+  });
+  app.addEventListener('change', function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-rerender')) render();
+  });
+  app.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'agendaAdd') { e.preventDefault(); ACTIONS.addAgenda(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's' && state.notesEdit) { e.preventDefault(); ACTIONS.saveNotes(); }
+  });
+  app.addEventListener('input', function (e) {
+    if (e.target.id !== 'search') return;
+    state.search = e.target.value;
+    var pos = e.target.selectionStart;
+    render();
+    var s = document.getElementById('search'); s.focus(); s.setSelectionRange(pos, pos);
+  });
+
+  // Hooks for tests.
+  window.__sotw = { sameStudent: sameStudent, buildWriteup: buildWriteup, TRAITS: TRAITS, state: state };
+  window.__team = { buildConcernEmail: buildConcernEmail, md: md, seriesDates: seriesDates, state: state };
+
+  // Links in emails open straight to the right place.
+  if (!state.boot.denied) {
+    var pages = ['home', 'meetings', 'tasks', 'concerns', 'sotw', 'docs', 'admin'];
+    if (OPEN.a && byId(OPEN.a)) { state.page = 'sotw'; openEditor(OPEN.a); }
+    else if (OPEN.m && meetingById(OPEN.m)) openMeeting(OPEN.m);
+    else if (OPEN.c && concernById(OPEN.c)) { if (state.boot.me.isAdmin) openConcern(OPEN.c); else go('concerns'); }
+    else if (pages.indexOf(OPEN.p) >= 0) go(OPEN.p);
+    else render();
+  } else render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Never commit the nomination sheets: they contain student names.
+*.xlsx
+*.csv
+.clasp.json
+node_modules/
