@@ -73,6 +73,7 @@ function load(tabs, opts = {}) {
   const mail = [], props = {}, triggers = [], books = {}, cache = {};
   const who = { active: opts.activeUser || 'owner@school.org', owner: opts.owner || 'owner@school.org' };
   const drive = { tree: opts.drive || null, reads: 0 };
+  const events = {}; let evN = 0;
   const part = (d, opt) => new Intl.DateTimeFormat('en-CA', Object.assign({ timeZone: 'America/New_York' }, opt)).format(d);
   const ctx = {
     console, Date, JSON, Math, Object, String, Number, Array, isNaN, encodeURIComponent, decodeURIComponent,
@@ -95,6 +96,17 @@ function load(tabs, opts = {}) {
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     MailApp: { sendEmail: m => mail.push(m) },
+    CalendarApp: { getDefaultCalendar: () => ({
+      getEventById: id => events[id] || null,
+      createEvent(title, start, end, o) {
+        const id = 'ev' + (++evN);
+        const ev = { id, title, start, end, location: o.location, guests: String(o.guests || '').split(',').filter(Boolean), invited: !!o.sendInvites, description: o.description,
+          getId: () => id, setTitle(t) { ev.title = t; }, setTime(s, e) { ev.start = s; ev.end = e; }, setLocation(l) { ev.location = l; },
+          getGuestList: () => ev.guests.map(g => ({ getEmail: () => g })), addGuest(g) { ev.guests.push(g); }, deleteEvent() { delete events[id]; } };
+        events[id] = ev;
+        return ev;
+      }
+    }) },
     DriveApp: { getFolderById() { drive.reads++; if (!drive.tree) throw new Error('no access'); return makeFolder(drive.tree); } },
     ScriptApp: {
       getProjectTriggers: () => triggers,
@@ -106,7 +118,7 @@ function load(tabs, opts = {}) {
   };
   vm.createContext(ctx);
   SOURCES.forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
-  return { ctx, ss, sheets, books, mail, props, triggers, who, drive };
+  return { ctx, ss, sheets, books, mail, props, triggers, who, drive, events };
 }
 
 module.exports = { load, ROOT };

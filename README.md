@@ -4,6 +4,7 @@ One web app for the team, sitting on top of a Google Sheet.
 
 - **Meetings.** A small calendar of team meetings. Add one, or a run of every-other-Monday meetings in one go.
   Everyone gets a reminder email with the agenda and their own open tasks.
+  They can also go on everyone's Google Calendar as invites.
 - **Meeting notes.** Each meeting has a page: who was there, goals, team leader notes, an agenda you tick off,
   minutes, and what to carry to next time. One button emails the notes to the team.
 - **Tasks.** Action items from a meeting (or on their own), assigned to one person, several, or everyone.
@@ -37,7 +38,7 @@ stays hidden until that sheet has `SOTW` / `SOTM` tabs.)
 3. Click **+ → Script**, name it `Team`, and paste in this repo's `Team.gs`.
 4. Open `Index.html` (or **+ → HTML**, named `Index`, if it is not there) and replace it with this repo's `Index.html`.
 5. Save. In the function dropdown pick **setup** and click **Run**. Google asks for permission again, because
-   the app now also reads the shared Drive folder. Setup:
+   the app now also reads the shared Drive folder and can add meetings to your calendar. Setup:
    - adds **Meetings**, **Tasks**, **Contacts** and **Links** tabs;
    - creates a separate spreadsheet called **Unified Arts student concerns (private)** in your own Drive;
    - leaves every existing tab and setting alone. No emails are switched on.
@@ -91,6 +92,16 @@ The check runs every morning around 7. Each kind has its own switch on the Admin
 
 The day counts are editable under Settings. From a meeting's page the team leader can also **Email a reminder
 now**, **Email the notes**, or cancel the meeting and tell everyone. From a task: **Email a reminder**.
+
+## Google Calendar
+
+Tick **Put meetings on Google Calendar** on the Admin page and save. Every meeting from today on is added to your
+calendar with everyone on the team invited, so Google sends them the invite. After that, adding, moving,
+cancelling or deleting a meeting in the app does the same to the calendar event, and a person added to the team
+is invited the next time you save settings. The first time, Google asks you to approve calendar access: run
+**setup** again from the Apps Script editor to get that prompt.
+
+If you edit the event in Google Calendar itself, the app does not see the change; change the meeting in the app.
 
 ## Writing notes
 

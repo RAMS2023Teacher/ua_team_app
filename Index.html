@@ -1164,6 +1164,7 @@ var OPEN = <?!= open ?>;
     html += '<div class="card mhead"><div class="heroTop">' + calTile(m.date) + '<div style="flex:1"><div class="eyebrow">' + esc(meetingName(m)) + '</div>' +
       '<h2 style="margin:2px 0 2px;font-size:22px">' + esc(fullDate(m.date)) + '</h2><div class="muted">' + esc(timeRange(m)) + (m.location ? ' · ' + esc(m.location) : '') + '</div>' +
       '<div style="margin-top:6px">' + (m.cancelled ? '<span class="pill bad">Cancelled</span> ' : m.date >= b.today ? '<span class="pill ' + (daysUntil(m.date) <= 1 ? 'warn' : '') + '">' + esc(relDays(m.date)) + '</span> ' : '') +
+      (m.eventId && !m.cancelled ? '<span class="pill plain">On Google Calendar</span> ' : '') +
       (m.notesSent ? '<span class="pill ok">Notes emailed ' + esc(pretty(m.notesSent)) + '</span> ' : '') +
       (after ? '<span class="muted small">Next meeting: ' + esc(pretty(after.date)) + '</span>' : '') + '</div></div></div>' +
       (m.attendees.length ? '<div class="sub">Here</div><div class="chips">' + m.attendees.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div>' : '');
@@ -1585,9 +1586,10 @@ var OPEN = <?!= open ?>;
     var sw = function (k, label, help) {
       return '<label class="inline" style="margin-top:10px"><input type="checkbox" data-set="' + k + '"' + (s[k] ? ' checked' : '') + '> ' + label + '</label><div class="muted small" style="margin:2px 0 0 26px">' + help + '</div>';
     };
-    html += '<h2>Automatic emails</h2><div class="card"><div class="muted small">Sent around 7 each morning.</div>' +
+    html += '<h2>Automatic emails and calendar</h2><div class="card"><div class="muted small">Emails are sent around 7 each morning.</div>' +
       sw('Meeting emails enabled', 'Meeting reminders', 'To everyone, ' + esc(sayDays(s['Meeting reminder days'], 'that morning')) + ', with the agenda and each person\'s open tasks.') +
       sw('Task emails enabled', 'Task reminders', 'To whoever has a task open: when it is new, ' + esc(sayDays(s['Task reminder days'], 'the day it is due')) + ', and when it is overdue. You get a summary on Mondays.') +
+      sw('Add meetings to Google Calendar', 'Put meetings on Google Calendar', 'Each meeting goes on your calendar and everyone on the team gets an invite. Moving or cancelling a meeting here updates it.') +
       (b.hasSotw ? sw('Emails enabled', 'Student of the Week and Month reminders', 'Weekly pick: ' + esc(sayDays(s['SOTW reminder days'], 'the morning it is due')) + '. Monthly pick: ' + esc(sayDays(s['SOTM reminder days'], 'the morning it is due')) + '.') : '') +
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-admin="saveSettings">Save</button><button class="btn" data-admin="test">Send me a test email</button>' +
       '<button class="btn" data-admin="runNow">Send today\'s emails now</button></div></div>';

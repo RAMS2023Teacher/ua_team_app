@@ -401,3 +401,50 @@ test('notes formatting cannot inject markup into emails', () => {
   assert.doesNotMatch(html, /href="javascript/);
   assert.match(html, /<a href="https:\/\/a\.org\/\?x=1&amp;y=&quot;2&quot;">ok<\/a>/);
 });
+
+test('Google Calendar: meetings are added, moved and removed, and only when switched on', () => {
+  const env = ready();
+  const c = env.ctx;
+  const first = c.adminSaveMeeting({ date: '2026-12-21', start: '12:15', end: '12:45', location: 'CS Room' }).id;
+  assert.equal(Object.keys(env.events).length, 0);            // off by default
+  let res = c.adminSaveSettings({ 'Add meetings to Google Calendar': true, 'App URL': 'https://app.example/exec' });
+  assert.match(res.message, /1 meeting added to Google Calendar/);
+  let ev = env.events.ev1;
+  assert.equal(ev.title, 'Unified Arts meeting');
+  assert.equal(ev.start.getTime(), new Date(2026, 11, 21, 12, 15).getTime());
+  assert.equal(ev.end.getTime(), new Date(2026, 11, 21, 12, 45).getTime());
+  assert.deepEqual(ev.guests, ['aruiz@school.org', 'bstone@school.org', 'cyoung@school.org']);
+  assert.equal(ev.invited, true);
+  assert.match(ev.description, new RegExp('exec\\?m=' + first));
+  assert.equal(res.boot.meetings[0].eventId, 'ev1');
+
+  res = c.adminSaveMeeting({ id: first, date: '2026-12-22', start: '13:00', end: '', location: 'Gym' });
+  assert.match(res.message, /Google Calendar updated/);
+  assert.equal(Object.keys(env.events).length, 1);            // moved, not duplicated
+  assert.equal(ev.start.getTime(), new Date(2026, 11, 22, 13, 0).getTime());
+  assert.equal(ev.end.getTime(), new Date(2026, 11, 22, 13, 30).getTime());
+  assert.equal(ev.location, 'Gym');
+
+  // Someone joins the team: the next sync invites them.
+  c.adminSaveTeacher({ key: '', name: 'Dee New', email: 'dnew@school.org', role: 'Teacher', active: true });
+  c.adminSaveSettings({ 'Add meetings to Google Calendar': true });
+  assert.ok(ev.guests.includes('dnew@school.org'));
+
+  res = c.adminAddMeetings({ dates: ['2027-01-04', '2027-01-18'] });
+  assert.match(res.message, /2 meetings added to Google Calendar/);
+  assert.equal(Object.keys(env.events).length, 3);
+
+  res = c.adminCancelMeeting({ id: first, cancelled: true });
+  assert.match(res.message, /Removed from Google Calendar/);
+  assert.equal(env.events.ev1, undefined);
+  res = c.adminCancelMeeting({ id: first, cancelled: false });
+  assert.match(res.message, /Added to Google Calendar/);
+  c.adminDeleteMeeting({ id: res.boot.meetings[1].id });
+  assert.equal(Object.keys(env.events).length, 2);
+
+  // Calendar trouble is reported but never blocks saving the meeting.
+  c.CalendarApp.getDefaultCalendar = () => { throw new Error('calendar is down'); };
+  res = c.adminSaveMeeting({ date: '2027-03-01' });
+  assert.match(res.message, /Meeting saved.*could not be updated: calendar is down/);
+  assert.equal(res.boot.meetings.filter(m => m.date === '2027-03-01').length, 1);
+});

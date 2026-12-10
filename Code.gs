@@ -47,11 +47,12 @@ var S = {
   TASK_EMAILS: 'Task emails enabled',
   TASK_DAYS: 'Task reminder days',
   DRIVE_URL: 'Shared Drive folder link',
-  ARCHIVE_URL: 'Earlier meeting notes link'
+  ARCHIVE_URL: 'Earlier meeting notes link',
+  CALENDAR_ON: 'Add meetings to Google Calendar'
 };
 
 // Settings that are switches, and settings that are lists of day counts.
-var BOOL_SETTINGS = [S.EMAILS_ON, S.MEETING_EMAILS, S.TASK_EMAILS];
+var BOOL_SETTINGS = [S.EMAILS_ON, S.MEETING_EMAILS, S.TASK_EMAILS, S.CALENDAR_ON];
 var DAY_SETTINGS = [S.SOTW_DAYS, S.SOTM_DAYS, S.MEETING_DAYS, S.TASK_DAYS];
 
 var SETTING_DEFAULTS = [
@@ -68,6 +69,7 @@ var SETTING_DEFAULTS = [
   [S.YEAR_START, '', 'The fall year, e.g. 2026 for 2026-2027.'],
   [S.MEETING_EMAILS, false, 'TRUE = the app emails the team before each meeting.'],
   [S.MEETING_DAYS, '3, 0', 'Days before a meeting to email everyone. 3 = the Friday before a Monday meeting, 0 = that morning.'],
+  [S.CALENDAR_ON, false, 'TRUE = each meeting is put on your Google Calendar and everyone on the team is invited. Moving or cancelling a meeting in the app updates the invite.'],
   [S.MEETING_START, '12:15', 'Usual start time, filled in when you add a meeting.'],
   [S.MEETING_END, '12:45', 'Usual end time.'],
   [S.MEETING_PLACE, '', 'Usual room.'],
@@ -813,7 +815,8 @@ function adminSaveSettings(values) {
     writeSetting_(sh, index[k] || sh.getLastRow() + 1, k, v, index[k] ? null : d[2]);
   });
   if (BOOL_SETTINGS.some(function (k) { return isTrue_(values[k]); })) ensureTrigger_();
-  return { boot: bootstrap_(ss, user), message: 'Settings saved.' };
+  var cal = isTrue_(values[S.CALENDAR_ON]) ? calSyncAll_(ss, readSettings_(ss)) : '';
+  return { boot: bootstrap_(ss, user), message: 'Settings saved.' + (cal ? ' ' + cal : '') };
 }
 
 /** Sends the reminder for one assignment right now, whatever the schedule says. */

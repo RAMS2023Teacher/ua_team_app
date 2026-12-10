@@ -10,9 +10,9 @@
 var TTAB = { MEETINGS: 'Meetings', TASKS: 'Tasks', CONTACTS: 'Contacts', LINKS: 'Links', CONCERNS: 'Concerns' };
 
 var M_HEAD = ['ID', 'Date', 'Start', 'End', 'Location', 'Title', 'Status', 'Goals', 'Team leader notes', 'Agenda',
-  'Minutes', 'For next meeting', 'Attendees', 'Reminders sent', 'Notes emailed'];
+  'Minutes', 'For next meeting', 'Attendees', 'Reminders sent', 'Notes emailed', 'Calendar event'];
 var MCOL = { ID: 1, DATE: 2, START: 3, END: 4, LOCATION: 5, TITLE: 6, STATUS: 7, GOALS: 8, LEADER: 9, AGENDA: 10,
-  MINUTES: 11, NEXT: 12, ATTENDEES: 13, REMINDED: 14, NOTES_SENT: 15 };
+  MINUTES: 11, NEXT: 12, ATTENDEES: 13, REMINDED: 14, NOTES_SENT: 15, EVENT: 16 };
 
 var T_HEAD = ['ID', 'Task', 'Details', 'Assigned to', 'Due', 'Status', 'Done by', 'Meeting ID', 'Created', 'Created by', 'Announced'];
 var TCOL = { ID: 1, TITLE: 2, DETAILS: 3, ASSIGNED: 4, DUE: 5, STATUS: 6, DONE_BY: 7, MEETING: 8, CREATED: 9, CREATED_BY: 10, ANNOUNCED: 11 };
@@ -41,6 +41,7 @@ var EVERYONE = 'Everyone';
 function teamSetup_(ss) {
   var m = ensureTab_(ss, TTAB.MEETINGS, M_HEAD);
   if (m.created) m.sheet.getRange(2, MCOL.START, 500, 2).setNumberFormat('@');
+  else if (!m.sheet.getRange(1, MCOL.EVENT).getValue()) m.sheet.getRange(1, MCOL.EVENT).setValue(M_HEAD[MCOL.EVENT - 1]).setFontWeight('bold');
   ensureTab_(ss, TTAB.TASKS, T_HEAD);
   var k = ensureTab_(ss, TTAB.CONTACTS, K_HEAD);
   if (k.created) {
@@ -287,7 +288,8 @@ function readMeetings_(ss, settings) {
       next: clean_(r[MCOL.NEXT - 1]),
       attendees: splitNames_(r[MCOL.ATTENDEES - 1]),
       reminded: String(r[MCOL.REMINDED - 1] === null ? '' : r[MCOL.REMINDED - 1]).trim(),
-      notesSent: cellYmd_(r[MCOL.NOTES_SENT - 1])
+      notesSent: cellYmd_(r[MCOL.NOTES_SENT - 1]),
+      eventId: String(r[MCOL.EVENT - 1] || '').trim()
     });
   });
   out.sort(function (a, b) { return a.date === b.date ? (a.start < b.start ? -1 : 1) : (a.date < b.date ? -1 : 1); });
@@ -465,7 +467,8 @@ function adminSaveMeeting(req) {
       writeMeetingBasics_(sh, at, m);
     }
   });
-  return { boot: bootstrap_(ss, user), message: 'Meeting saved for ' + prettyDate_(m.date) + '.', id: id };
+  var cal = calSync_(ss, settings, id);
+  return { boot: bootstrap_(ss, user), message: 'Meeting saved for ' + prettyDate_(m.date) + '.' + (cal ? ' ' + cal : ''), id: id };
 }
 
 /** Adds a run of meetings in one go. req = { dates: [yyyy-MM-dd], start, end, location, title } */
@@ -490,9 +493,10 @@ function adminAddMeetings(req) {
       added++;
     });
   });
+  var cal = added ? calSyncAll_(ss, settings) : '';
   return {
     boot: bootstrap_(ss, user),
-    message: 'Added ' + added + (added === 1 ? ' meeting.' : ' meetings.') + (skipped ? ' Skipped ' + skipped + ' that already had one.' : '')
+    message: 'Added ' + added + (added === 1 ? ' meeting.' : ' meetings.') + (skipped ? ' Skipped ' + skipped + ' that already had one.' : '') + (cal ? ' ' + cal : '')
   };
 }
 
@@ -579,9 +583,10 @@ function adminCancelMeeting(req) {
   sh.getRange(row, MCOL.STATUS).setValue(req.cancelled ? MEETING_CANCELLED : '');
   var sent = 0;
   if (req.cancelled && req.email) sent = sendMeetingMail_(ss, settings, req.id, 'cancelled').sent;
+  var cal = calSync_(ss, settings, req.id);
   return {
     boot: bootstrap_(ss, user),
-    message: req.cancelled ? 'Meeting cancelled.' + (sent ? ' Emailed ' + sent + (sent === 1 ? ' person.' : ' people.') : '') : 'Meeting is back on.'
+    message: req.cancelled ? 'Meeting cancelled.' + (sent ? ' Emailed ' + sent + (sent === 1 ? ' person.' : ' people.') : '') + (cal ? ' ' + cal : '') : 'Meeting is back on.' + (cal ? ' ' + cal : '')
   };
 }
 
@@ -589,8 +594,10 @@ function adminDeleteMeeting(req) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var user = requireAdmin_(ss);
   var sh = teamTab_(ss, TTAB.MEETINGS);
-  sh.deleteRow(needRow_(sh, req.id, 'meeting'));
-  return { boot: bootstrap_(ss, user), message: 'Meeting deleted.' };
+  var row = needRow_(sh, req.id, 'meeting');
+  var cal = calRemove_(String(sh.getRange(row, MCOL.EVENT).getValue() || '').trim());
+  sh.deleteRow(row);
+  return { boot: bootstrap_(ss, user), message: 'Meeting deleted.' + (cal ? ' ' + cal : '') };
 }
 
 /** Emails the team about one meeting right now. req = { id, kind: 'reminder' | 'notes' } */
@@ -606,6 +613,83 @@ function adminEmailMeeting(req) {
     message: (kind === 'notes' ? 'Notes' : 'Reminder') + ' emailed to ' + res.sent + (res.sent === 1 ? ' person.' : ' people.') +
       (res.missing.length ? ' No address for: ' + res.missing.join(', ') + '.' : '')
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Google Calendar                                                     */
+/* ------------------------------------------------------------------ */
+
+function calDate_(ymd, hm) {
+  var p = ymd.split('-'), t = hm.split(':');
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), Number(t[0]), Number(t[1]));
+}
+
+function calRemove_(eventId) {
+  if (!eventId) return '';
+  try {
+    var ev = CalendarApp.getDefaultCalendar().getEventById(eventId);
+    if (ev) ev.deleteEvent();
+    return 'Removed from Google Calendar.';
+  } catch (e) { return 'It could not be removed from Google Calendar: ' + e.message; }
+}
+
+/**
+ * Makes the Google Calendar event for one meeting match the sheet: creates it
+ * with the team as guests, moves it, or removes it if the meeting is cancelled.
+ * Calendar trouble never stops a meeting being saved; it is reported instead.
+ * Returns a short sentence for the page, or ''.
+ */
+function calSync_(ss, settings, id) {
+  if (!isTrue_(settings[S.CALENDAR_ON])) return '';
+  try {
+    var sh = teamTab_(ss, TTAB.MEETINGS);
+    var m = readMeetings_(ss, settings).filter(function (x) { return x.id === id; })[0];
+    if (!m) return '';
+    var row = findRow_(sh, id);
+    var cal = CalendarApp.getDefaultCalendar();
+    var ev = m.eventId ? cal.getEventById(m.eventId) : null;
+    if (m.cancelled) {
+      if (ev) ev.deleteEvent();
+      if (m.eventId) sh.getRange(row, MCOL.EVENT).setValue('');
+      return ev ? 'Removed from Google Calendar.' : '';
+    }
+    if (m.date < todayYmd_()) return '';
+    var start = calDate_(m.date, m.start);
+    var end = m.end ? calDate_(m.date, m.end) : new Date(start.getTime() + 30 * 60000);
+    var title = meetingName_(m, settings);
+    var url = linkFor_(appUrl_(settings), 'm', m.id);
+    var guests = readTeachers_(ss).filter(function (t) { return t.active && t.email; }).map(function (t) { return t.email; });
+    if (!ev) {
+      ev = cal.createEvent(title, start, end, {
+        location: m.location, guests: guests.join(','), sendInvites: true,
+        description: 'Agenda and notes' + (url ? ': ' + url : ' are in the team app.')
+      });
+      sh.getRange(row, MCOL.EVENT).setValue(ev.getId());
+      return 'Added to Google Calendar.';
+    }
+    ev.setTitle(title);
+    ev.setTime(start, end);
+    ev.setLocation(m.location);
+    var have = ev.getGuestList().map(function (g) { return String(g.getEmail()).toLowerCase(); });
+    guests.forEach(function (g) { if (have.indexOf(g) < 0) ev.addGuest(g); });
+    return 'Google Calendar updated.';
+  } catch (e) {
+    Logger.log('Calendar sync failed: ' + e);
+    return 'Google Calendar could not be updated: ' + e.message;
+  }
+}
+
+/** Syncs every meeting from today on. Used when the setting is switched on and after adding a run. */
+function calSyncAll_(ss, settings) {
+  if (!isTrue_(settings[S.CALENDAR_ON])) return '';
+  var today = todayYmd_(), added = 0, problem = '';
+  readMeetings_(ss, settings).forEach(function (m) {
+    if (m.date < today || (m.cancelled && !m.eventId)) return;
+    var said = calSync_(ss, settings, m.id);
+    if (/^Added/.test(said)) added++;
+    if (/could not/.test(said)) problem = said;
+  });
+  return problem || (added ? added + (added === 1 ? ' meeting' : ' meetings') + ' added to Google Calendar.' : 'Google Calendar is up to date.');
 }
 
 /* ------------------------------------------------------------------ */
