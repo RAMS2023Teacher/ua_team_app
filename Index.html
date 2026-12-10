@@ -1240,7 +1240,9 @@ var OPEN = <?!= open ?>;
     var m = t.meetingId ? meetingById(t.meetingId) : null;
     var tick = has(t.people, b.me.name)
       ? '<button class="tick big" data-act="taskDone" data-id="' + esc(t.id) + '" data-done="' + (mineOpen ? '1' : '') + '" aria-pressed="' + !mineOpen + '" aria-label="' + (mineOpen ? 'Mark done: ' : 'Done. Undo: ') + esc(t.title) + '">' + (mineOpen ? '' : '✓') + '</button>'
-      : '<span class="tick big ghost" aria-hidden="true">' + (t.done ? '✓' : '') + '</span>';
+      : admin   // not the leader's own task: the circle ticks it off for everyone it is assigned to
+        ? '<button class="tick big" data-act="taskDoneFor" data-who="*" data-id="' + esc(t.id) + '" data-done="' + (t.done ? '' : '1') + '" aria-pressed="' + !!t.done + '" title="' + (t.done ? 'Reopen' : 'Mark done for ' + t.people.map(firstOf).join(', ')) + '" aria-label="' + (t.done ? 'Done. Reopen: ' : 'Mark done for everyone: ') + esc(t.title) + '">' + (t.done ? '✓' : '') + '</button>'
+        : '<span class="tick big ghost" aria-hidden="true">' + (t.done ? '✓' : '') + '</span>';
     var html = '<div class="task' + (t.done || mineDone ? ' done' : '') + '">' + tick + '<div style="flex:1;min-width:0"><div class="row" style="align-items:flex-start"><b class="ttl">' + esc(t.title) + '</b>' + taskDue(t) + '</div>';
     if (o.compact) return html + '</div></div>';
     if (t.details) html += '<div class="mdbox small">' + md(t.details) + '</div>';
