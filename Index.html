@@ -1085,6 +1085,19 @@ var OPEN = <?!= open ?>;
     return rooms.length ? '<div class="sub">Where</div>' + segPick(form, 'location', rooms, 'Where') : '';
   }
 
+  /** Who is invited, and a plain statement of what saving will and will not send. */
+  function invitePick(form) {
+    var b = state.boot, d = b.meetingDefaults, n = state[form].invited.length, who = n === b.people.length ? 'the whole team' : n === 1 ? '1 person' : n + ' people';
+    var days = (d.reminderDays || []).slice().sort(function (x, y) { return y - x; }).map(function (x) { return x === 0 ? 'on the morning of the meeting' : x + (x === 1 ? ' day' : ' days') + ' before'; });
+    var says = [];
+    says.push(d.calendarOn ? '<b>Saving sends a Google Calendar invite</b> to ' + who + ' ticked above.' : '<b>Saving does not send any email.</b>');
+    says.push(d.emailsOn && days.length ? 'A reminder email goes to ' + who + ' ' + days.join(' and ') + '.' : 'Automatic reminder emails are switched off.');
+    says.push('Only people ticked here are ever emailed or invited. Counselors, the principal and other contacts are never included.');
+    return '<div class="sub">Who is invited</div>' + chipPick(form, 'invited', b.people.map(function (p) { return [p.name, firstOf(p.name)]; }), 'Who is invited') +
+      '<div class="note info" style="margin-top:12px">' + says.join(' ') + '</div>';
+  }
+  function allNames() { return state.boot.people.map(function (p) { return p.name; }); }
+
   function meetingFormCard() {
     var f = state.meetingForm;
     return '<div class="card now"><h3>' + (f.id ? 'Change the meeting' : 'Add a meeting') + '</h3><div class="grid3">' +
@@ -1092,7 +1105,7 @@ var OPEN = <?!= open ?>;
       '<div>' + inp('meetingForm', 'start', { type: 'time', label: 'Starts' }) + '</div>' +
       '<div>' + inp('meetingForm', 'end', { type: 'time', label: 'Ends' }) + '</div></div>' + roomPick('meetingForm') + '<div class="grid2">' +
       '<div>' + inp('meetingForm', 'location', { label: 'Or another place', ph: 'Room' }) + '</div>' +
-      '<div>' + inp('meetingForm', 'title', { label: 'Name (optional)', ph: state.boot.department + ' meeting' }) + '</div></div>' +
+      '<div>' + inp('meetingForm', 'title', { label: 'Name (optional)', ph: state.boot.department + ' meeting' }) + '</div></div>' + invitePick('meetingForm') +
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveMeeting">Save</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
   }
 
@@ -1119,7 +1132,7 @@ var OPEN = <?!= open ?>;
       (dates.length ? dates.map(function (d) {
         return taken[d] ? '<span class="chip" style="opacity:.55;cursor:default" title="Already has a meeting">' + esc(pretty(d)) + ' ✓</span>'
           : '<button class="chip" data-act="toggle" data-form="seriesForm" data-k="skip" data-v="' + d + '" data-invert aria-pressed="' + (f.skip.indexOf(d) < 0) + '">' + esc(pretty(d)) + '</button>';
-      }).join('') : '<span class="muted">Pick a first date and an end date.</span>') + '</div>' +
+      }).join('') : '<span class="muted">Pick a first date and an end date.</span>') + '</div>' + invitePick('seriesForm') +
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveSeries"' + (picked ? '' : ' disabled') + '>Add ' + picked + ' meeting' + (picked === 1 ? '' : 's') + '</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
   }
 
@@ -1173,6 +1186,7 @@ var OPEN = <?!= open ?>;
       (m.eventId && !m.cancelled ? '<span class="pill plain">On Google Calendar</span> ' : '') +
       (m.notesSent ? '<span class="pill ok">Notes emailed ' + esc(pretty(m.notesSent)) + '</span> ' : '') +
       (after ? '<span class="muted small">Next meeting: ' + esc(pretty(after.date)) + '</span>' : '') + '</div></div></div>' +
+      (m.invited && m.invited.length ? '<div class="sub">Invited</div><div class="chips">' + m.invited.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div>' : '') +
       (m.attendees.length ? '<div class="sub">Here</div><div class="chips">' + m.attendees.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div>' : '');
     if (admin && !state.notesEdit) {
       html += '<div class="row" style="margin-top:14px"><div class="btns"><button class="btn primary" data-act="editNotes">Edit agenda and notes</button>' +
@@ -1684,18 +1698,19 @@ var OPEN = <?!= open ?>;
     newMeeting: function (el, ymd) {
       var d = state.boot.meetingDefaults;
       closeForms();
-      state.meetingForm = { id: '', date: ymd || '', start: d.start, end: d.end, location: d.location, title: '' };
+      state.meetingForm = { id: '', date: ymd || '', start: d.start, end: d.end, location: d.location, title: '', invited: allNames() };
       render(); window.scrollTo(0, 0);
     },
     editMeeting: function () {
       var m = meetingById(state.meetingId);
       closeForms();
-      state.meetingForm = { id: m.id, date: m.date, start: m.start, end: m.end, location: m.location, title: m.title };
+      state.meetingForm = { id: m.id, date: m.date, start: m.start, end: m.end, location: m.location, title: m.title, invited: m.invited && m.invited.length ? m.invited.slice() : allNames() };
       render();
     },
     saveMeeting: function () {
       var f = state.meetingForm;
       if (!f.date) return toast('Pick a date for the meeting.', true);
+      if (!f.invited.length) return toast('Pick at least one person for the meeting.', true);
       act('adminSaveMeeting', f, function (res) {
         state.meetingForm = null;
         var p = f.date.split('-'); state.cal = { y: +p[0], m: +p[1] - 1 };
@@ -1708,13 +1723,14 @@ var OPEN = <?!= open ?>;
       if (!(last && last.date >= b.today)) while (utc(first).getUTCDay() !== 1) first = addDays(first, 1);
       var y = +b.today.slice(0, 4) + (+b.today.slice(5, 7) >= 7 ? 1 : 0);
       closeForms();
-      state.seriesForm = { first: first, every: 2, until: y + '-06-15', start: d.start, end: d.end, location: d.location, skip: [] };
+      state.seriesForm = { first: first, every: 2, until: y + '-06-15', start: d.start, end: d.end, location: d.location, skip: [], invited: allNames() };
       render();
     },
     saveSeries: function () {
       var f = state.seriesForm;
       var dates = seriesDates(f).filter(function (d) { return f.skip.indexOf(d) < 0; });
-      act('adminAddMeetings', { dates: dates, start: f.start, end: f.end, location: f.location }, function () { state.seriesForm = null; });
+      if (!f.invited.length) return toast('Pick at least one person for the meetings.', true);
+      act('adminAddMeetings', { dates: dates, start: f.start, end: f.end, location: f.location, invited: f.invited }, function () { state.seriesForm = null; });
     },
     moreMeetings: function () { state.moreMeetings = true; render(); },
     morePast: function () { state.morePast = true; render(); },

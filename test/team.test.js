@@ -455,3 +455,39 @@ test('the room choices come from Settings', () => {
   env.ctx.adminSaveSettings({ 'Meeting rooms': 'Library, Gym' });
   assert.deepEqual(plain(env.ctx.getBootstrap().meetingDefaults.rooms), ['Library', 'Gym']);
 });
+
+test('a meeting can be for some of the team: only they are emailed and invited', () => {
+  const env = ready();
+  const c = env.ctx;
+  c.adminSaveContact({ key: '', name: 'Pat Principal', role: 'Principal', email: 'principal@school.org' });
+  c.adminSaveSettings({ 'Add meetings to Google Calendar': true });
+  let res = c.adminSaveMeeting({ date: '2026-12-21', invited: ['Ana Ruiz', 'Cy Young'] });
+  const id = res.id;
+  assert.deepEqual(plain(res.boot.meetings[0].invited), ['Ana Ruiz', 'Cy Young']);
+  assert.deepEqual(env.events.ev1.guests, ['aruiz@school.org', 'cyoung@school.org']);
+  assert.equal(env.mail.length, 0);                           // saving sends no email of its own
+
+  c.adminEmailMeeting({ id, kind: 'reminder' });
+  assert.deepEqual(env.mail.map(m => m.to).sort(), ['aruiz@school.org', 'cyoung@school.org']);
+
+  // The morning job keeps to the same list.
+  env.mail.length = 0;
+  env.today('2026-12-18');
+  c.adminSaveSettings({ 'Meeting emails enabled': true });
+  c.dailyJob();
+  const got = env.mail.filter(m => /meeting/i.test(m.subject)).map(m => m.to).sort();
+  assert.deepEqual(got, ['aruiz@school.org', 'cyoung@school.org']);
+  assert.ok(!env.mail.some(m => /principal/.test(m.to + (m.cc || ''))));
+
+  // Swapping someone: the calendar invite follows. Ticking everyone clears the list.
+  c.adminSaveMeeting({ id, date: '2026-12-21', invited: ['Ben Stone', 'Cy Young'] });
+  assert.deepEqual(env.events.ev1.guests.slice().sort(), ['bstone@school.org', 'cyoung@school.org']);
+  res = c.adminSaveMeeting({ id, date: '2026-12-21', invited: ['Ana Ruiz', 'Ben Stone', 'Cy Young'] });
+  assert.deepEqual(plain(res.boot.meetings[0].invited), []);
+  assert.equal(env.events.ev1.guests.length, 3);
+  assert.throws(() => c.adminSaveMeeting({ date: '2027-01-11', invited: ['Nobody Here'] }), /at least one person/);
+
+  // A meeting saved without a list is for the whole team, as before.
+  res = c.adminSaveMeeting({ date: '2027-01-04' });
+  assert.equal(env.events.ev2.guests.length, 3);
+});
