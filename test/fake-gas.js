@@ -102,7 +102,7 @@ function load(tabs, opts = {}) {
         const id = 'ev' + (++evN);
         const ev = { id, title, start, end, location: o.location, guests: String(o.guests || '').split(',').filter(Boolean), invited: !!o.sendInvites, description: o.description,
           getId: () => id, setTitle(t) { ev.title = t; }, setTime(s, e) { ev.start = s; ev.end = e; }, setLocation(l) { ev.location = l; },
-          getGuestList: () => ev.guests.map(g => ({ getEmail: () => g })), addGuest(g) { ev.guests.push(g); }, deleteEvent() { delete events[id]; } };
+          getGuestList: () => ev.guests.map(g => ({ getEmail: () => g })), addGuest(g) { ev.guests.push(g); }, removeGuest(g) { ev.guests = ev.guests.filter(x => x !== g); }, deleteEvent() { delete events[id]; } };
         events[id] = ev;
         return ev;
       }

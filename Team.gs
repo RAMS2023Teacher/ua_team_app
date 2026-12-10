@@ -10,9 +10,9 @@
 var TTAB = { MEETINGS: 'Meetings', TASKS: 'Tasks', CONTACTS: 'Contacts', LINKS: 'Links', CONCERNS: 'Concerns' };
 
 var M_HEAD = ['ID', 'Date', 'Start', 'End', 'Location', 'Title', 'Status', 'Goals', 'Team leader notes', 'Agenda',
-  'Minutes', 'For next meeting', 'Attendees', 'Reminders sent', 'Notes emailed', 'Calendar event'];
+  'Minutes', 'For next meeting', 'Attendees', 'Reminders sent', 'Notes emailed', 'Calendar event', 'Invited'];
 var MCOL = { ID: 1, DATE: 2, START: 3, END: 4, LOCATION: 5, TITLE: 6, STATUS: 7, GOALS: 8, LEADER: 9, AGENDA: 10,
-  MINUTES: 11, NEXT: 12, ATTENDEES: 13, REMINDED: 14, NOTES_SENT: 15, EVENT: 16 };
+  MINUTES: 11, NEXT: 12, ATTENDEES: 13, REMINDED: 14, NOTES_SENT: 15, EVENT: 16, INVITED: 17 };
 
 var T_HEAD = ['ID', 'Task', 'Details', 'Assigned to', 'Due', 'Status', 'Done by', 'Meeting ID', 'Created', 'Created by', 'Announced'];
 var TCOL = { ID: 1, TITLE: 2, DETAILS: 3, ASSIGNED: 4, DUE: 5, STATUS: 6, DONE_BY: 7, MEETING: 8, CREATED: 9, CREATED_BY: 10, ANNOUNCED: 11 };
@@ -41,7 +41,9 @@ var EVERYONE = 'Everyone';
 function teamSetup_(ss) {
   var m = ensureTab_(ss, TTAB.MEETINGS, M_HEAD);
   if (m.created) m.sheet.getRange(2, MCOL.START, 500, 2).setNumberFormat('@');
-  else if (!m.sheet.getRange(1, MCOL.EVENT).getValue()) m.sheet.getRange(1, MCOL.EVENT).setValue(M_HEAD[MCOL.EVENT - 1]).setFontWeight('bold');
+  else [MCOL.EVENT, MCOL.INVITED].forEach(function (c) {      // columns added after the first version
+    if (!m.sheet.getRange(1, c).getValue()) m.sheet.getRange(1, c).setValue(M_HEAD[c - 1]).setFontWeight('bold');
+  });
   ensureTab_(ss, TTAB.TASKS, T_HEAD);
   var k = ensureTab_(ss, TTAB.CONTACTS, K_HEAD);
   if (k.created) {
@@ -289,7 +291,8 @@ function readMeetings_(ss, settings) {
       attendees: splitNames_(r[MCOL.ATTENDEES - 1]),
       reminded: String(r[MCOL.REMINDED - 1] === null ? '' : r[MCOL.REMINDED - 1]).trim(),
       notesSent: cellYmd_(r[MCOL.NOTES_SENT - 1]),
-      eventId: String(r[MCOL.EVENT - 1] || '').trim()
+      eventId: String(r[MCOL.EVENT - 1] || '').trim(),
+      invited: splitNames_(r[MCOL.INVITED - 1])
     });
   });
   out.sort(function (a, b) { return a.date === b.date ? (a.start < b.start ? -1 : 1) : (a.date < b.date ? -1 : 1); });
@@ -413,7 +416,10 @@ function teamBoot_(ss, user, settings, boot) {
     start: parseTime_(settings[S.MEETING_START]) || '12:15',
     end: parseTime_(settings[S.MEETING_END]) || '12:45',
     location: String(settings[S.MEETING_PLACE] || '').trim(),
-    rooms: splitNames_(settings[S.MEETING_ROOMS])
+    rooms: splitNames_(settings[S.MEETING_ROOMS]),
+    calendarOn: isTrue_(settings[S.CALENDAR_ON]),
+    emailsOn: isTrue_(settings[S.MEETING_EMAILS]),
+    reminderDays: parseDays_(settings[S.MEETING_DAYS], [3, 0])
   };
   boot.lists = { roles: CONTACT_ROLES, categories: CONCERN_CATEGORIES, urgency: CONCERN_URGENCY, status: CONCERN_STATUS };
   if (user.isAdmin) {
@@ -426,6 +432,27 @@ function teamBoot_(ss, user, settings, boot) {
 /* ------------------------------------------------------------------ */
 /* Meetings                                                            */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Who a meeting is for: the active people on the team list, narrowed to the
+ * names on the meeting's Invited cell when it has any. A blank cell means the
+ * whole team. Counselors and administrators live on the Contacts tab and are
+ * never part of this.
+ */
+function meetingPeople_(m, teachers) {
+  var team = teachers.filter(function (t) { return t.active && t.name; });
+  var only = (m && m.invited) || [];
+  return only.length ? team.filter(function (t) { return hasName_(only, t.name); }) : team;
+}
+
+/** The Invited cell for a request: blank when it is the whole team (or not given), else the names. */
+function invitedCell_(list, teachers) {
+  if (!(list instanceof Array)) return null;            // not sent: leave the cell alone
+  var team = teachers.filter(function (t) { return t.active && t.name; });
+  var picked = team.filter(function (t) { return hasName_(list, t.name); });
+  if (!picked.length) throw new Error('Pick at least one person for the meeting.');
+  return picked.length === team.length ? '' : picked.map(function (t) { return t.name; }).join(', ');
+}
 
 function meetingInput_(req, settings) {
   var date = ymd_(req.date);
@@ -444,12 +471,13 @@ function writeMeetingBasics_(sh, row, m) {
   sh.getRange(row, MCOL.START, 1, 4).setValues([[m.start, m.end, m.location, m.title]]);
 }
 
-/** req = { id (blank for a new meeting), date, start, end, location, title } */
+/** req = { id (blank for a new meeting), date, start, end, location, title, invited: [names] (optional) } */
 function adminSaveMeeting(req) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var user = requireAdmin_(ss);
   var settings = readSettings_(ss);
   var m = meetingInput_(req, settings);
+  var invited = invitedCell_(req.invited, readTeachers_(ss));
   var id = String(req.id || '');
   withLock_(function () {
     var sh = teamTab_(ss, TTAB.MEETINGS);
@@ -467,6 +495,7 @@ function adminSaveMeeting(req) {
       sh.getRange(at, MCOL.ID).setValue(id);
       writeMeetingBasics_(sh, at, m);
     }
+    if (invited !== null) sh.getRange(findRow_(sh, id), MCOL.INVITED).setValue(cell_(invited));
   });
   var cal = calSync_(ss, settings, id);
   return { boot: bootstrap_(ss, user), message: 'Meeting saved for ' + prettyDate_(m.date) + '.' + (cal ? ' ' + cal : ''), id: id };
@@ -481,6 +510,7 @@ function adminAddMeetings(req) {
   if (!dates.length) throw new Error('Tick at least one date.');
   if (dates.length > 60) throw new Error('That is more than 60 meetings. Add a shorter run.');
   var base = meetingInput_({ date: dates[0], start: req.start, end: req.end, location: req.location, title: req.title }, settings);
+  var invited = invitedCell_(req.invited, readTeachers_(ss));
   var added = 0, skipped = 0;
   withLock_(function () {
     var sh = teamTab_(ss, TTAB.MEETINGS);
@@ -491,6 +521,7 @@ function adminAddMeetings(req) {
       var at = sh.getLastRow() + 1;
       sh.getRange(at, MCOL.ID).setValue(newId_('M'));
       writeMeetingBasics_(sh, at, { date: d, start: base.start, end: base.end, location: base.location, title: base.title });
+      if (invited) sh.getRange(at, MCOL.INVITED).setValue(cell_(invited));
       added++;
     });
   });
@@ -659,7 +690,8 @@ function calSync_(ss, settings, id) {
     var end = m.end ? calDate_(m.date, m.end) : new Date(start.getTime() + 30 * 60000);
     var title = meetingName_(m, settings);
     var url = linkFor_(appUrl_(settings), 'm', m.id);
-    var guests = readTeachers_(ss).filter(function (t) { return t.active && t.email; }).map(function (t) { return t.email; });
+    var teachers = readTeachers_(ss);
+    var guests = meetingPeople_(m, teachers).filter(function (t) { return t.email; }).map(function (t) { return String(t.email).toLowerCase(); });
     if (!ev) {
       ev = cal.createEvent(title, start, end, {
         location: m.location, guests: guests.join(','), sendInvites: true,
@@ -673,6 +705,11 @@ function calSync_(ss, settings, id) {
     ev.setLocation(m.location);
     var have = ev.getGuestList().map(function (g) { return String(g.getEmail()).toLowerCase(); });
     guests.forEach(function (g) { if (have.indexOf(g) < 0) ev.addGuest(g); });
+    // Team members who were taken off this meeting come off the invite. Guests added by hand in Calendar are left alone.
+    teachers.forEach(function (t) {
+      var e = String(t.email || '').toLowerCase();
+      if (e && have.indexOf(e) >= 0 && guests.indexOf(e) < 0) ev.removeGuest(e);
+    });
     return 'Google Calendar updated.';
   } catch (e) {
     Logger.log('Calendar sync failed: ' + e);
@@ -1049,7 +1086,12 @@ function getDocs(req) {
       }
     }
   } catch (e2) {
-    return { configured: true, rootUrl: url, items: [], error: 'The app could not read that folder. Check the link on the Admin page, and that the person who installed the app can open it.' };
+    Logger.log('Drive folder could not be read: ' + e2);
+    var why = String((e2 && e2.message) || e2);
+    var fix = /permission|authoriz|scope/i.test(why)
+      ? 'The app has not been allowed to read Google Drive yet. In the Apps Script editor, replace appsscript.json with the current one (Project Settings > "Show appsscript.json manifest file"), run "setup" once and approve the Drive permission, then deploy a new version.'
+      : 'Check the link on the Admin page, and that the person who installed the app can open the folder.';
+    return { configured: true, rootUrl: url, items: [], error: 'The app could not read that folder. ' + fix + ' (Google said: ' + why.slice(0, 200) + ')' };
   }
   try { cache.put(key, JSON.stringify(out), 900); } catch (e3) { /* too big to cache; it still works, just slower */ }
   return out;
@@ -1217,7 +1259,7 @@ function sendMeetingMail_(ss, settings, id, kind) {
     return { title: t.title, who: people, due: t.due };
   });
   var sent = 0, missing = [];
-  teachers.filter(function (t) { return t.active && t.name; }).forEach(function (t) {
+  meetingPeople_(m, teachers).forEach(function (t) {
     if (!t.email) { missing.push(t.name); return; }
     var msg = buildMeetingEmail_(kind, m, {
       person: t, items: openItemsFor_(tasks, teachers, t.name, today), actions: actions,

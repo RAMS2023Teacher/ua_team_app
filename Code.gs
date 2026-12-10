@@ -49,10 +49,14 @@ var S = {
   TASK_DAYS: 'Task reminder days',
   DRIVE_URL: 'Shared Drive folder link',
   ARCHIVE_URL: 'Earlier meeting notes link',
-  CALENDAR_ON: 'Add meetings to Google Calendar'
+  CALENDAR_ON: 'Add meetings to Google Calendar',
+  ICON_URL: 'Tab icon link'
 };
 
 // Settings that are switches, and settings that are lists of day counts.
+/** The paint-palette icon shown on the browser tab unless the 'Tab icon link' setting says otherwise. */
+var DEFAULT_ICON = 'https://raw.githubusercontent.com/RAMS2023Teacher/ua_team_app/main/favicon.png';
+
 var BOOL_SETTINGS = [S.EMAILS_ON, S.MEETING_EMAILS, S.TASK_EMAILS, S.CALENDAR_ON];
 var DAY_SETTINGS = [S.SOTW_DAYS, S.SOTM_DAYS, S.MEETING_DAYS, S.TASK_DAYS];
 
@@ -71,6 +75,7 @@ var SETTING_DEFAULTS = [
   [S.MEETING_EMAILS, false, 'TRUE = the app emails the team before each meeting.'],
   [S.MEETING_DAYS, '3, 0', 'Days before a meeting to email everyone. 3 = the Friday before a Monday meeting, 0 = that morning.'],
   [S.CALENDAR_ON, false, 'TRUE = each meeting is put on your Google Calendar and everyone on the team is invited. Moving or cancelling a meeting in the app updates the invite.'],
+  [S.ICON_URL, '', 'Optional. A link to a .png picture to show on the browser tab instead of the paint palette. Leave blank for the palette.'],
   [S.MEETING_START, '12:15', 'Usual start time, filled in when you add a meeting.'],
   [S.MEETING_END, '12:45', 'Usual end time.'],
   [S.MEETING_PLACE, '', 'Usual room.'],
@@ -668,9 +673,14 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var open = { a: String(p.a || ''), m: String(p.m || ''), c: String(p.c || ''), p: String(p.p || '') };
   t.open = JSON.stringify(open).replace(/</g, '\\u003c');
-  return t.evaluate()
-    .setTitle(String(readSettings_(ss)[S.DEPT] || 'Unified Arts') + ' Team')
+  var settings = readSettings_(ss);
+  var out = t.evaluate()
+    .setTitle(String(settings[S.DEPT] || 'Unified Arts') + ' Team')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  // The browser-tab icon. Google only accepts a link to a hosted .png or .ico, and a bad link must never stop the app opening.
+  var icon = String(settings[S.ICON_URL] || '').trim() || DEFAULT_ICON;
+  try { if (/^https:\/\/\S+$/.test(icon)) out.setFaviconUrl(icon); } catch (e) { Logger.log('Tab icon not set: ' + e); }
+  return out;
 }
 
 function appUrl_(settings) {
