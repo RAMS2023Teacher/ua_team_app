@@ -448,3 +448,10 @@ test('Google Calendar: meetings are added, moved and removed, and only when swit
   assert.match(res.message, /Meeting saved.*could not be updated: calendar is down/);
   assert.equal(res.boot.meetings.filter(m => m.date === '2027-03-01').length, 1);
 });
+
+test('the room choices come from Settings', () => {
+  const env = ready();
+  assert.deepEqual(plain(env.ctx.getBootstrap().meetingDefaults.rooms), ['Computer Science', 'Art', 'Music', 'Band', 'Health', 'Gym']);
+  env.ctx.adminSaveSettings({ 'Meeting rooms': 'Library, Gym' });
+  assert.deepEqual(plain(env.ctx.getBootstrap().meetingDefaults.rooms), ['Library', 'Gym']);
+});

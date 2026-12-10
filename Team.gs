@@ -412,7 +412,8 @@ function teamBoot_(ss, user, settings, boot) {
   boot.meetingDefaults = {
     start: parseTime_(settings[S.MEETING_START]) || '12:15',
     end: parseTime_(settings[S.MEETING_END]) || '12:45',
-    location: String(settings[S.MEETING_PLACE] || '').trim()
+    location: String(settings[S.MEETING_PLACE] || '').trim(),
+    rooms: splitNames_(settings[S.MEETING_ROOMS])
   };
   boot.lists = { roles: CONTACT_ROLES, categories: CONCERN_CATEGORIES, urgency: CONCERN_URGENCY, status: CONCERN_STATUS };
   if (user.isAdmin) {

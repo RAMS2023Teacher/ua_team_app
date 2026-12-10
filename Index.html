@@ -1079,13 +1079,19 @@ var OPEN = <?!= open ?>;
       '<td style="text-align:right"><button class="btn sm" data-act="openMeeting" data-id="' + esc(m.id) + '">Open</button></td></tr>';
   }
 
+  /** The usual rooms as one-tap choices. Typing in the box beside them still works for anywhere else. */
+  function roomPick(form) {
+    var rooms = state.boot.meetingDefaults.rooms || [];
+    return rooms.length ? '<div class="sub">Where</div>' + segPick(form, 'location', rooms, 'Where') : '';
+  }
+
   function meetingFormCard() {
     var f = state.meetingForm;
     return '<div class="card now"><h3>' + (f.id ? 'Change the meeting' : 'Add a meeting') + '</h3><div class="grid3">' +
       '<div>' + inp('meetingForm', 'date', { type: 'date', label: 'Date' }) + '</div>' +
       '<div>' + inp('meetingForm', 'start', { type: 'time', label: 'Starts' }) + '</div>' +
-      '<div>' + inp('meetingForm', 'end', { type: 'time', label: 'Ends' }) + '</div></div><div class="grid2">' +
-      '<div>' + inp('meetingForm', 'location', { label: 'Where', ph: 'Room' }) + '</div>' +
+      '<div>' + inp('meetingForm', 'end', { type: 'time', label: 'Ends' }) + '</div></div>' + roomPick('meetingForm') + '<div class="grid2">' +
+      '<div>' + inp('meetingForm', 'location', { label: 'Or another place', ph: 'Room' }) + '</div>' +
       '<div>' + inp('meetingForm', 'title', { label: 'Name (optional)', ph: state.boot.department + ' meeting' }) + '</div></div>' +
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveMeeting">Save</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
   }
@@ -1108,7 +1114,7 @@ var OPEN = <?!= open ?>;
       '<div>' + inp('seriesForm', 'until', { type: 'date', label: 'Until', rerender: true }) + '</div></div><div class="grid3">' +
       '<div>' + inp('seriesForm', 'start', { type: 'time', label: 'Starts' }) + '</div>' +
       '<div>' + inp('seriesForm', 'end', { type: 'time', label: 'Ends' }) + '</div>' +
-      '<div>' + inp('seriesForm', 'location', { label: 'Where', ph: 'Room' }) + '</div></div>' +
+      '<div>' + inp('seriesForm', 'location', { label: 'Or another place', ph: 'Room' }) + '</div></div>' + roomPick('seriesForm') +
       '<div class="sub">Untick any day there is no school</div><div class="chips">' +
       (dates.length ? dates.map(function (d) {
         return taken[d] ? '<span class="chip" style="opacity:.55;cursor:default" title="Already has a meeting">' + esc(pretty(d)) + ' ✓</span>'
@@ -1604,7 +1610,7 @@ var OPEN = <?!= open ?>;
     };
     html += '<h2>Settings</h2><div class="card">' +
       group('General', ['Coordinator name', 'Coordinator email', 'Department name', 'App URL', 'School year start']) +
-      group('Meetings', ['Meeting start time', 'Meeting end time', 'Meeting location', 'Meeting reminder days', 'Earlier meeting notes link']) +
+      group('Meetings', ['Meeting start time', 'Meeting end time', 'Meeting location', 'Meeting rooms', 'Meeting reminder days', 'Earlier meeting notes link']) +
       group('Tasks', ['Task reminder days']) +
       group('Documents', ['Shared Drive folder link']) +
       (b.hasSotw ? group('Student of the Week and Month', ['SOTW reminder days', 'SOTM reminder days', 'SOTW form link', 'SOTW form pre-filled template', 'SOTM school sheet URL']) : '') +
