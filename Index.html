@@ -30,6 +30,21 @@
   .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 10px 0; }
   .card.now { border-color: var(--accent); border-width: 2px; }
+  /* holiday gift swap */
+  .swaphero { position: relative; overflow: hidden; text-align: center; color: #fff; border-radius: 14px; padding: 44px 20px 30px; margin-bottom: 16px;
+    background: radial-gradient(circle at 20% 0%, #2f8f5b 0, transparent 55%), radial-gradient(circle at 85% 100%, #c0392b 0, transparent 55%), #14532d; }
+  .swaphero .eyebrow { color: #fde68a; }
+  .swaphero h2 { margin: 6px 0 14px; font-size: 24px; color: #fff; }
+  .swaphero .drawn { font-size: 34px; font-weight: 800; background: #fff; color: #14532d; display: inline-block; padding: 10px 26px; border-radius: 12px; border: 3px dashed #c0392b; }
+  .swaphero .peek { background: #fff; color: #a12b2b; border-color: #fff; font-weight: 700; font-size: 17px; padding: 12px 22px; }
+  .swaphero .hint { margin-top: 10px; color: #d9f2e2; font-size: 14px; }
+  .swaphero .linkbtn { display: block; margin: 10px auto 0; color: #fde68a; }
+  .swaphero .flakes { position: absolute; inset: 26px 0 auto; font-size: 30px; letter-spacing: 4.6em; opacity: .18; white-space: nowrap; pointer-events: none; }
+  .swaphero .lights { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-around; border-top: 2px solid rgba(255,255,255,.35); }
+  .swaphero .lights i { width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; margin-top: 3px; background: #fde047; box-shadow: 0 0 8px currentColor; color: #fde047; }
+  .swaphero .lights i:nth-child(4n+1) { background: #f87171; color: #f87171; }
+  .swaphero .lights i:nth-child(4n+2) { background: #60a5fa; color: #60a5fa; }
+  .swaphero .lights i:nth-child(4n+3) { background: #4ade80; color: #4ade80; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
   .muted { color: var(--muted); }
   .small { font-size: 13.5px; }
@@ -1313,13 +1328,14 @@ var OPEN = <?!= open ?>;
   }
   function swapView() {
     var b = state.boot, w = b.swap, admin = b.me.isAdmin;
-    var html = '<div class="card mhead"><div class="eyebrow">Holiday gift swap</div>';
+    var html = '<div class="swaphero"><div class="lights" aria-hidden="true">' + new Array(15).join('<i></i>') + '</div>' +
+      '<div class="flakes" aria-hidden="true">❄ ✦ ✧ ❄</div><div class="eyebrow">❄ Holiday gift swap ❄</div>';
     if (w.inIt) {
-      html += '<h2 style="margin:4px 0 10px;font-size:22px">You are buying a gift for…</h2>' + (state.swapShow
-        ? '<div style="font-size:28px;font-weight:700">🎁 ' + esc(w.mine) + '</div><button class="linkbtn" data-act="swapShow" style="padding-left:0">Hide</button>'
-        : '<button class="btn primary" data-act="swapShow">Show my person</button><div class="help" style="margin-top:6px">Make sure nobody is looking over your shoulder.</div>');
+      html += state.swapShow
+        ? '<h2>You drew</h2><div class="drawn">🎁 ' + esc(w.mine) + '</div><button class="linkbtn" data-act="swapShow">Hide</button>'
+        : '<h2>Your name is in the hat!</h2><button class="btn peek" data-act="swapShow">🎁 See who I drew</button><div class="hint">Psst… check nobody is peeking first.</div>';
     } else {
-      html += '<p class="muted" style="margin:8px 0 0">You are not in this swap.</p>';
+      html += '<h2>Happy holidays!</h2><div class="hint">You are sitting this one out.</div>';
     }
     html += '</div><div class="cols"><div class="card"><h3>The rules</h3><ul class="plain" style="margin:0;padding-left:20px;line-height:1.9">' +
       '<li>Spend up to <b>' + esc(w.limit) + '</b>.</li><li>Bring your gift <b>' + esc(w.when) + '</b>.</li><li>Keep it a secret until then.</li></ul>' +

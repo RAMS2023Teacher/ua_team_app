@@ -1482,14 +1482,14 @@ function buildSwapEmail_(name, target, swap, settings, appUrl) {
   var coord = String(settings[S.COORD_NAME] || '').trim();
   var url = linkFor_(appUrl, 'p', 'swap');
   var rules = ['Spend up to ' + swap.limit + '.', 'Bring your gift ' + swap.when + '.', 'Keep it a secret until then!'];
-  var text = 'Hi ' + firstName_(name) + ',\n\nThe names are drawn for our holiday gift swap.\n\nYou are buying a gift for: ' + target + '\n\n' +
+  var text = 'Hi ' + firstName_(name) + ',\n\nThe names are drawn for our holiday gift swap.\n\nThis year you drew: ' + target + '\n\n' +
     rules.map(function (r) { return '- ' + r; }).join('\n') + (swap.note ? '\n\n' + swap.note : '') + (url ? '\n\n' + url : '') + '\n\nHappy holidays!' + (coord ? '\n' + coord : '');
   var html = mailWrap_('<p>Hi ' + esc_(firstName_(name)) + ',</p><p>The names are drawn for our holiday gift swap.</p>' +
-    mailCard_('<div style="font-size:13px;color:#52606d">You are buying a gift for</div><div style="font-size:22px;font-weight:bold;margin-top:2px">&#127873; ' + esc_(target) + '</div>') +
+    mailCard_('<div style="font-size:13px;color:#52606d">This year you drew</div><div style="font-size:22px;font-weight:bold;margin-top:2px">&#127873; ' + esc_(target) + '</div>') +
     '<ul style="padding-left:20px;margin:8px 0">' + rules.map(function (r) { return '<li>' + esc_(r) + '</li>'; }).join('') + '</ul>' +
     (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') + mailButton_(url, 'Open the gift swap page') +
     '<p>Happy holidays!' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
-  return { subject: 'Holiday gift swap: who you are buying for', text: text, html: html };
+  return { subject: 'Holiday gift swap: your name is drawn!', text: text, html: html };
 }
 
 /** Emails each person in the swap their own match. */

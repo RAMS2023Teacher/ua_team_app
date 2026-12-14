@@ -534,7 +534,7 @@ test('gift swap: everyone gets someone else, sees only their own match, and it c
   assert.equal(env.mail.length, 3);
   env.mail.forEach(m => {
     const giver = { 'aruiz@school.org': 'Ana Ruiz', 'bstone@school.org': 'Ben Stone', 'cyoung@school.org': 'Cy Young' }[m.to];
-    assert.ok(m.body.includes('You are buying a gift for: ' + pairs[giver]));
+    assert.ok(m.body.includes('This year you drew: ' + pairs[giver]));
     assert.ok(m.body.includes('Spend up to $25.'));
     assert.ok(!m.subject.includes(pairs[giver]));              // the name stays out of the subject line
     all.filter(n => n !== pairs[giver] && n.split(' ')[0] !== giver.split(' ')[0]).forEach(n => assert.ok(!m.body.split('Happy holidays')[0].includes(n)));   // nobody else's name, bar the sign-off
