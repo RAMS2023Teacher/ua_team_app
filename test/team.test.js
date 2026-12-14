@@ -491,3 +491,64 @@ test('a meeting can be for some of the team: only they are emailed and invited',
   res = c.adminSaveMeeting({ date: '2027-01-04' });
   assert.equal(env.events.ev2.guests.length, 3);
 });
+
+test('gift swap: everyone gets someone else, sees only their own match, and it can be emailed and ended', () => {
+  const env = ready();
+  const c = env.ctx;
+  c.adminSaveTeacher({ key: '', name: 'Dee New', email: '', role: 'Teacher', active: true });
+  assert.equal(c.getBootstrap().swap, null);
+  assert.throws(() => c.adminSwapSave({ people: ['Ana Ruiz', 'Cy Young'] }), /at least three/);
+  c.adminSaveMeeting({ date: '2026-12-21' });
+  const all = ['Ana Ruiz', 'Ben Stone', 'Cy Young', 'Dee New'];
+
+  for (let i = 0; i < 25; i++) {                               // the draw is random, so check it many times
+    c.adminSwapSave({ people: all, limit: '40', redraw: true });
+    const pairs = JSON.parse(env.props.giftSwap).pairs;
+    assert.deepEqual(Object.keys(pairs).sort(), all);
+    assert.deepEqual(Object.values(pairs).sort(), all);       // everyone receives exactly once
+    all.forEach(n => assert.notEqual(pairs[n], n));           // nobody has themselves
+  }
+  const pairs = JSON.parse(env.props.giftSwap).pairs;
+  assert.equal(env.sheets['Gift Swap'], undefined);            // not written anywhere in the sheet
+
+  let swap = plain(c.getBootstrap().swap);
+  assert.equal(swap.limit, '$40');
+  assert.equal(swap.when, 'at our next meeting on Monday, December 21');
+  assert.equal(swap.mine, pairs['Cy Young']);
+  assert.equal(swap.pairs, undefined);                         // the leader does not get the list either
+  env.as('ana');
+  swap = plain(c.getBootstrap().swap);
+  assert.equal(swap.mine, pairs['Ana Ruiz']);
+  assert.throws(() => c.adminSwapEmail(), /team leader/);
+  assert.throws(() => c.adminSwapEnd(), /team leader/);
+
+  // Changing the rules keeps the matches; changing the people draws again.
+  env.as('cy');
+  c.adminSwapSave({ people: all, limit: '$25', when: 'on Friday' });
+  assert.deepEqual(JSON.parse(env.props.giftSwap).pairs, pairs);
+  assert.equal(c.getBootstrap().swap.limit, '$25');
+
+  env.mail.length = 0;
+  const res = c.adminSwapEmail();
+  assert.match(res.message, /Emailed 3 people.*No address for: Dee New/);
+  assert.equal(env.mail.length, 3);
+  env.mail.forEach(m => {
+    const giver = { 'aruiz@school.org': 'Ana Ruiz', 'bstone@school.org': 'Ben Stone', 'cyoung@school.org': 'Cy Young' }[m.to];
+    assert.ok(m.body.includes('You are buying a gift for: ' + pairs[giver]));
+    assert.ok(m.body.includes('Spend up to $25.'));
+    assert.ok(!m.subject.includes(pairs[giver]));              // the name stays out of the subject line
+    all.filter(n => n !== pairs[giver] && n.split(' ')[0] !== giver.split(' ')[0]).forEach(n => assert.ok(!m.body.split('Happy holidays')[0].includes(n)));   // nobody else's name, bar the sign-off
+  });
+  assert.equal(res.boot.swap.emailed, '2026-12-10');
+
+  c.adminSwapSave({ people: ['Ana Ruiz', 'Ben Stone', 'Cy Young'] });
+  assert.equal(c.getBootstrap().swap.emailed, '');             // a new draw has not been emailed
+  env.as('ana'); env.sheets.Teachers.getRange(5, 2).setValue('dnew@school.org');
+  env.who.active = 'dnew@school.org';
+  assert.equal(c.getBootstrap().swap.inIt, false);
+  assert.equal(c.getBootstrap().swap.mine, '');
+
+  env.as('cy');
+  c.adminSwapEnd();
+  assert.equal(c.getBootstrap().swap, null);
+});

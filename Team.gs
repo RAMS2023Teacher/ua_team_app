@@ -421,6 +421,7 @@ function teamBoot_(ss, user, settings, boot) {
     emailsOn: isTrue_(settings[S.MEETING_EMAILS]),
     reminderDays: parseDays_(settings[S.MEETING_DAYS], [3, 0])
   };
+  boot.swap = swapBoot_(user);
   boot.lists = { roles: CONTACT_ROLES, categories: CONCERN_CATEGORIES, urgency: CONCERN_URGENCY, status: CONCERN_STATUS };
   if (user.isAdmin) {
     try { var book = concernsBook_(false); boot.concernsSheetUrl = book ? book.getUrl() : ''; }
@@ -1406,4 +1407,118 @@ function runTeamDaily_(force) {
     said.push('Task emails are switched off.');
   }
   return { message: said.join(' ') };
+}
+
+/* ------------------------------------------------------------------ */
+/* Holiday gift swap (a temporary page)                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The swap is kept in the script properties, not in the sheet, so nobody can
+ * read who has whom by opening a tab. Each person is only ever sent their own
+ * match. Ending the swap deletes it and the page disappears.
+ * Stored as { limit, when, note, people: [names], pairs: { giver: receiver }, drawn, emailed }
+ */
+var SWAP_KEY = 'giftSwap';
+
+function readSwap_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(SWAP_KEY);
+  if (!raw) return null;
+  try { var s = JSON.parse(raw); return s && s.pairs ? s : null; } catch (e) { return null; }
+}
+
+function writeSwap_(s) { PropertiesService.getScriptProperties().setProperty(SWAP_KEY, JSON.stringify(s)); }
+
+/** What one person is allowed to see: the rules, who is in, and their own match. Never the whole list. */
+function swapBoot_(user) {
+  var s = readSwap_();
+  if (!s) return null;
+  var me = s.people.filter(function (n) { return norm_(n) === norm_(user.name); })[0];
+  return { limit: s.limit, when: s.when, note: s.note, people: s.people, inIt: !!me, mine: me ? s.pairs[me] : '', drawn: s.drawn, emailed: s.emailed || '' };
+}
+
+/** Gives every name one other name, in a single loop, so nobody draws themselves. */
+function swapDraw_(names) {
+  var a = names.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  var pairs = {};
+  a.forEach(function (n, k) { pairs[n] = a[(k + 1) % a.length]; });
+  return pairs;
+}
+
+/**
+ * Starts the swap or changes its rules.
+ * req = { people: [names], limit, when, note, redraw }
+ * Names are only drawn again when the people change or redraw is true.
+ */
+function adminSwapSave(req) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  var settings = readSettings_(ss);
+  var asked = req.people instanceof Array ? req.people : [];
+  var people = readTeachers_(ss).filter(function (t) { return t.active && t.name && hasName_(asked, t.name); }).map(function (t) { return t.name; });
+  if (people.length < 3) throw new Error('A gift swap needs at least three people.');
+  var limit = line_(req.limit, 20) || '$40';
+  if (/^\d+(\.\d\d)?$/.test(limit)) limit = '$' + limit;
+  var next = readMeetings_(ss, settings).filter(function (m) { return !m.cancelled && m.date >= todayYmd_(); })[0];
+  var when = line_(req.when, 140) || ('at our next meeting' + (next ? ' on ' + prettyDate_(next.date) : ''));
+  var old = readSwap_();
+  var same = old && old.people.length === people.length && people.every(function (n) { return hasName_(old.people, n); });
+  var keep = same && !req.redraw;
+  writeSwap_({
+    limit: limit, when: when, note: clean_(req.note).slice(0, 600), people: people,
+    pairs: keep ? old.pairs : swapDraw_(people), drawn: keep ? old.drawn : todayYmd_(), emailed: keep ? (old.emailed || '') : ''
+  });
+  return {
+    boot: bootstrap_(ss, user),
+    message: keep ? 'Gift swap rules saved.' : 'Names drawn for ' + people.length + ' people. Nobody has been emailed yet.'
+  };
+}
+
+function buildSwapEmail_(name, target, swap, settings, appUrl) {
+  var coord = String(settings[S.COORD_NAME] || '').trim();
+  var url = linkFor_(appUrl, 'p', 'swap');
+  var rules = ['Spend up to ' + swap.limit + '.', 'Bring your gift ' + swap.when + '.', 'Keep it a secret until then!'];
+  var text = 'Hi ' + firstName_(name) + ',\n\nThe names are drawn for our holiday gift swap.\n\nYou are buying a gift for: ' + target + '\n\n' +
+    rules.map(function (r) { return '- ' + r; }).join('\n') + (swap.note ? '\n\n' + swap.note : '') + (url ? '\n\n' + url : '') + '\n\nHappy holidays!' + (coord ? '\n' + coord : '');
+  var html = mailWrap_('<p>Hi ' + esc_(firstName_(name)) + ',</p><p>The names are drawn for our holiday gift swap.</p>' +
+    mailCard_('<div style="font-size:13px;color:#52606d">You are buying a gift for</div><div style="font-size:22px;font-weight:bold;margin-top:2px">&#127873; ' + esc_(target) + '</div>') +
+    '<ul style="padding-left:20px;margin:8px 0">' + rules.map(function (r) { return '<li>' + esc_(r) + '</li>'; }).join('') + '</ul>' +
+    (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') + mailButton_(url, 'Open the gift swap page') +
+    '<p>Happy holidays!' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
+  return { subject: 'Holiday gift swap: who you are buying for', text: text, html: html };
+}
+
+/** Emails each person in the swap their own match. */
+function adminSwapEmail() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  var settings = readSettings_(ss);
+  var swap = readSwap_();
+  if (!swap) throw new Error('There is no gift swap set up.');
+  var teachers = readTeachers_(ss), appUrl = appUrl_(settings), sent = 0, missing = [];
+  swap.people.forEach(function (name) {
+    var t = teachers.filter(function (x) { return norm_(x.name) === norm_(name); })[0];
+    if (!t || !t.email) { missing.push(name); return; }
+    sendTeamMail_(t.email, buildSwapEmail_(name, swap.pairs[name], swap, settings, appUrl), settings);
+    sent++;
+  });
+  if (!sent) throw new Error('Nobody in the swap has an email address yet. Add them on the Admin page.');
+  swap.emailed = todayYmd_();
+  writeSwap_(swap);
+  return {
+    boot: bootstrap_(ss, user),
+    message: 'Emailed ' + sent + (sent === 1 ? ' person' : ' people') + ' their match.' + (missing.length ? ' No address for: ' + missing.join(', ') + '. They can see theirs on the Gift swap page.' : '')
+  };
+}
+
+/** Ends the swap: the matches are deleted and the page goes away. */
+function adminSwapEnd() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  PropertiesService.getScriptProperties().deleteProperty(SWAP_KEY);
+  return { boot: bootstrap_(ss, user), message: 'The gift swap is closed and its page is gone.' };
 }
