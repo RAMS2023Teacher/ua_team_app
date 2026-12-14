@@ -1499,7 +1499,7 @@ function buildSwapEmail_(name, target, swap, settings, appUrl) {
     (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') +
     (url ? '<div style="margin:14px 0;text-align:center"><a href="' + esc_(url) + '" style="background:#c0392b;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:6px;display:inline-block;font-weight:bold">Open the gift swap page</a></div>' : '') +
     '<p style="text-align:center">&#10052; Happy holidays! &#10052;' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
-  return { subject: 'Holiday gift swap: your name is drawn!', text: text, html: html };
+  return { subject: 'Holiday gift swap ' + swap.when + '! Find out who you got', text: text, html: html };
 }
 
 /** Emails each person in the swap their own match. */
