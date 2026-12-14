@@ -1484,11 +1484,21 @@ function buildSwapEmail_(name, target, swap, settings, appUrl) {
   var rules = ['Spend up to ' + swap.limit + '.', 'Bring your gift ' + swap.when + '.', 'Keep it a secret until then!'];
   var text = 'Hi ' + firstName_(name) + ',\n\nThe names are drawn for our holiday gift swap.\n\nThis year you drew: ' + target + '\n\n' +
     rules.map(function (r) { return '- ' + r; }).join('\n') + (swap.note ? '\n\n' + swap.note : '') + (url ? '\n\n' + url : '') + '\n\nHappy holidays!' + (coord ? '\n' + coord : '');
-  var html = mailWrap_('<p>Hi ' + esc_(firstName_(name)) + ',</p><p>The names are drawn for our holiday gift swap.</p>' +
-    mailCard_('<div style="font-size:13px;color:#52606d">This year you drew</div><div style="font-size:22px;font-weight:bold;margin-top:2px">&#127873; ' + esc_(target) + '</div>') +
-    '<ul style="padding-left:20px;margin:8px 0">' + rules.map(function (r) { return '<li>' + esc_(r) + '</li>'; }).join('') + '</ul>' +
-    (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') + mailButton_(url, 'Open the gift swap page') +
-    '<p>Happy holidays!' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
+  // Email programs drop most styling, so the holiday look is plain colours, borders and emoji only.
+  var lights = '&#128308; &#128993; &#128994; &#128309; &#128308; &#128993; &#128994; &#128309; &#128308; &#128993; &#128994; &#128309;';
+  var html = mailWrap_(
+    '<div style="background:#14532d;border-radius:12px;padding:16px 18px 26px;text-align:center;color:#ffffff">' +
+      '<div style="font-size:11px;letter-spacing:6px;line-height:1">' + lights + '</div>' +
+      '<div style="color:#fde68a;font-size:13px;font-weight:bold;letter-spacing:1px;margin-top:18px">&#10052; HOLIDAY GIFT SWAP &#10052;</div>' +
+      '<div style="font-size:21px;font-weight:bold;margin:6px 0 14px">Hi ' + esc_(firstName_(name)) + ', this year you drew</div>' +
+      '<div style="display:inline-block;background:#ffffff;color:#14532d;border:3px dashed #c0392b;border-radius:12px;padding:10px 26px;font-size:26px;font-weight:bold">&#127873; ' + esc_(target) + '</div>' +
+    '</div>' +
+    '<div style="border:1px solid #d9dee4;border-left:5px solid #c0392b;border-radius:8px;padding:12px 16px;margin:14px 0">' +
+      '<div style="font-weight:bold;color:#14532d;margin-bottom:4px">&#10024; The rules</div>' +
+      '<ul style="padding-left:20px;margin:0">' + rules.map(function (r) { return '<li>' + esc_(r) + '</li>'; }).join('') + '</ul></div>' +
+    (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') +
+    (url ? '<div style="margin:14px 0;text-align:center"><a href="' + esc_(url) + '" style="background:#c0392b;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:6px;display:inline-block;font-weight:bold">Open the gift swap page</a></div>' : '') +
+    '<p style="text-align:center">&#10052; Happy holidays! &#10052;' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
   return { subject: 'Holiday gift swap: your name is drawn!', text: text, html: html };
 }
 
