@@ -92,7 +92,7 @@ function load(tabs, opts = {}) {
         : part(d, { year: 'numeric', month: '2-digit', day: '2-digit' })),
       getUuid: () => crypto.randomUUID()
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     MailApp: { sendEmail: m => mail.push(m) },
@@ -102,7 +102,7 @@ function load(tabs, opts = {}) {
         const id = 'ev' + (++evN);
         const ev = { id, title, start, end, location: o.location, guests: String(o.guests || '').split(',').filter(Boolean), invited: !!o.sendInvites, description: o.description,
           getId: () => id, setTitle(t) { ev.title = t; }, setTime(s, e) { ev.start = s; ev.end = e; }, setLocation(l) { ev.location = l; },
-          getGuestList: () => ev.guests.map(g => ({ getEmail: () => g })), addGuest(g) { ev.guests.push(g); }, deleteEvent() { delete events[id]; } };
+          getGuestList: () => ev.guests.map(g => ({ getEmail: () => g })), addGuest(g) { ev.guests.push(g); }, removeGuest(g) { ev.guests = ev.guests.filter(x => x !== g); }, deleteEvent() { delete events[id]; } };
         events[id] = ev;
         return ev;
       }

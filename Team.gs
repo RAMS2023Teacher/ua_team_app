@@ -10,9 +10,9 @@
 var TTAB = { MEETINGS: 'Meetings', TASKS: 'Tasks', CONTACTS: 'Contacts', LINKS: 'Links', CONCERNS: 'Concerns' };
 
 var M_HEAD = ['ID', 'Date', 'Start', 'End', 'Location', 'Title', 'Status', 'Goals', 'Team leader notes', 'Agenda',
-  'Minutes', 'For next meeting', 'Attendees', 'Reminders sent', 'Notes emailed', 'Calendar event'];
+  'Minutes', 'For next meeting', 'Attendees', 'Reminders sent', 'Notes emailed', 'Calendar event', 'Invited'];
 var MCOL = { ID: 1, DATE: 2, START: 3, END: 4, LOCATION: 5, TITLE: 6, STATUS: 7, GOALS: 8, LEADER: 9, AGENDA: 10,
-  MINUTES: 11, NEXT: 12, ATTENDEES: 13, REMINDED: 14, NOTES_SENT: 15, EVENT: 16 };
+  MINUTES: 11, NEXT: 12, ATTENDEES: 13, REMINDED: 14, NOTES_SENT: 15, EVENT: 16, INVITED: 17 };
 
 var T_HEAD = ['ID', 'Task', 'Details', 'Assigned to', 'Due', 'Status', 'Done by', 'Meeting ID', 'Created', 'Created by', 'Announced'];
 var TCOL = { ID: 1, TITLE: 2, DETAILS: 3, ASSIGNED: 4, DUE: 5, STATUS: 6, DONE_BY: 7, MEETING: 8, CREATED: 9, CREATED_BY: 10, ANNOUNCED: 11 };
@@ -41,7 +41,9 @@ var EVERYONE = 'Everyone';
 function teamSetup_(ss) {
   var m = ensureTab_(ss, TTAB.MEETINGS, M_HEAD);
   if (m.created) m.sheet.getRange(2, MCOL.START, 500, 2).setNumberFormat('@');
-  else if (!m.sheet.getRange(1, MCOL.EVENT).getValue()) m.sheet.getRange(1, MCOL.EVENT).setValue(M_HEAD[MCOL.EVENT - 1]).setFontWeight('bold');
+  else [MCOL.EVENT, MCOL.INVITED].forEach(function (c) {      // columns added after the first version
+    if (!m.sheet.getRange(1, c).getValue()) m.sheet.getRange(1, c).setValue(M_HEAD[c - 1]).setFontWeight('bold');
+  });
   ensureTab_(ss, TTAB.TASKS, T_HEAD);
   var k = ensureTab_(ss, TTAB.CONTACTS, K_HEAD);
   if (k.created) {
@@ -289,7 +291,8 @@ function readMeetings_(ss, settings) {
       attendees: splitNames_(r[MCOL.ATTENDEES - 1]),
       reminded: String(r[MCOL.REMINDED - 1] === null ? '' : r[MCOL.REMINDED - 1]).trim(),
       notesSent: cellYmd_(r[MCOL.NOTES_SENT - 1]),
-      eventId: String(r[MCOL.EVENT - 1] || '').trim()
+      eventId: String(r[MCOL.EVENT - 1] || '').trim(),
+      invited: splitNames_(r[MCOL.INVITED - 1])
     });
   });
   out.sort(function (a, b) { return a.date === b.date ? (a.start < b.start ? -1 : 1) : (a.date < b.date ? -1 : 1); });
@@ -413,8 +416,12 @@ function teamBoot_(ss, user, settings, boot) {
     start: parseTime_(settings[S.MEETING_START]) || '12:15',
     end: parseTime_(settings[S.MEETING_END]) || '12:45',
     location: String(settings[S.MEETING_PLACE] || '').trim(),
-    rooms: splitNames_(settings[S.MEETING_ROOMS])
+    rooms: splitNames_(settings[S.MEETING_ROOMS]),
+    calendarOn: isTrue_(settings[S.CALENDAR_ON]),
+    emailsOn: isTrue_(settings[S.MEETING_EMAILS]),
+    reminderDays: parseDays_(settings[S.MEETING_DAYS], [3, 0])
   };
+  boot.swap = swapBoot_(user);
   boot.lists = { roles: CONTACT_ROLES, categories: CONCERN_CATEGORIES, urgency: CONCERN_URGENCY, status: CONCERN_STATUS };
   if (user.isAdmin) {
     try { var book = concernsBook_(false); boot.concernsSheetUrl = book ? book.getUrl() : ''; }
@@ -426,6 +433,27 @@ function teamBoot_(ss, user, settings, boot) {
 /* ------------------------------------------------------------------ */
 /* Meetings                                                            */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Who a meeting is for: the active people on the team list, narrowed to the
+ * names on the meeting's Invited cell when it has any. A blank cell means the
+ * whole team. Counselors and administrators live on the Contacts tab and are
+ * never part of this.
+ */
+function meetingPeople_(m, teachers) {
+  var team = teachers.filter(function (t) { return t.active && t.name; });
+  var only = (m && m.invited) || [];
+  return only.length ? team.filter(function (t) { return hasName_(only, t.name); }) : team;
+}
+
+/** The Invited cell for a request: blank when it is the whole team (or not given), else the names. */
+function invitedCell_(list, teachers) {
+  if (!(list instanceof Array)) return null;            // not sent: leave the cell alone
+  var team = teachers.filter(function (t) { return t.active && t.name; });
+  var picked = team.filter(function (t) { return hasName_(list, t.name); });
+  if (!picked.length) throw new Error('Pick at least one person for the meeting.');
+  return picked.length === team.length ? '' : picked.map(function (t) { return t.name; }).join(', ');
+}
 
 function meetingInput_(req, settings) {
   var date = ymd_(req.date);
@@ -444,12 +472,13 @@ function writeMeetingBasics_(sh, row, m) {
   sh.getRange(row, MCOL.START, 1, 4).setValues([[m.start, m.end, m.location, m.title]]);
 }
 
-/** req = { id (blank for a new meeting), date, start, end, location, title } */
+/** req = { id (blank for a new meeting), date, start, end, location, title, invited: [names] (optional) } */
 function adminSaveMeeting(req) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var user = requireAdmin_(ss);
   var settings = readSettings_(ss);
   var m = meetingInput_(req, settings);
+  var invited = invitedCell_(req.invited, readTeachers_(ss));
   var id = String(req.id || '');
   withLock_(function () {
     var sh = teamTab_(ss, TTAB.MEETINGS);
@@ -467,6 +496,7 @@ function adminSaveMeeting(req) {
       sh.getRange(at, MCOL.ID).setValue(id);
       writeMeetingBasics_(sh, at, m);
     }
+    if (invited !== null) sh.getRange(findRow_(sh, id), MCOL.INVITED).setValue(cell_(invited));
   });
   var cal = calSync_(ss, settings, id);
   return { boot: bootstrap_(ss, user), message: 'Meeting saved for ' + prettyDate_(m.date) + '.' + (cal ? ' ' + cal : ''), id: id };
@@ -481,6 +511,7 @@ function adminAddMeetings(req) {
   if (!dates.length) throw new Error('Tick at least one date.');
   if (dates.length > 60) throw new Error('That is more than 60 meetings. Add a shorter run.');
   var base = meetingInput_({ date: dates[0], start: req.start, end: req.end, location: req.location, title: req.title }, settings);
+  var invited = invitedCell_(req.invited, readTeachers_(ss));
   var added = 0, skipped = 0;
   withLock_(function () {
     var sh = teamTab_(ss, TTAB.MEETINGS);
@@ -491,6 +522,7 @@ function adminAddMeetings(req) {
       var at = sh.getLastRow() + 1;
       sh.getRange(at, MCOL.ID).setValue(newId_('M'));
       writeMeetingBasics_(sh, at, { date: d, start: base.start, end: base.end, location: base.location, title: base.title });
+      if (invited) sh.getRange(at, MCOL.INVITED).setValue(cell_(invited));
       added++;
     });
   });
@@ -659,7 +691,8 @@ function calSync_(ss, settings, id) {
     var end = m.end ? calDate_(m.date, m.end) : new Date(start.getTime() + 30 * 60000);
     var title = meetingName_(m, settings);
     var url = linkFor_(appUrl_(settings), 'm', m.id);
-    var guests = readTeachers_(ss).filter(function (t) { return t.active && t.email; }).map(function (t) { return t.email; });
+    var teachers = readTeachers_(ss);
+    var guests = meetingPeople_(m, teachers).filter(function (t) { return t.email; }).map(function (t) { return String(t.email).toLowerCase(); });
     if (!ev) {
       ev = cal.createEvent(title, start, end, {
         location: m.location, guests: guests.join(','), sendInvites: true,
@@ -673,6 +706,11 @@ function calSync_(ss, settings, id) {
     ev.setLocation(m.location);
     var have = ev.getGuestList().map(function (g) { return String(g.getEmail()).toLowerCase(); });
     guests.forEach(function (g) { if (have.indexOf(g) < 0) ev.addGuest(g); });
+    // Team members who were taken off this meeting come off the invite. Guests added by hand in Calendar are left alone.
+    teachers.forEach(function (t) {
+      var e = String(t.email || '').toLowerCase();
+      if (e && have.indexOf(e) >= 0 && guests.indexOf(e) < 0) ev.removeGuest(e);
+    });
     return 'Google Calendar updated.';
   } catch (e) {
     Logger.log('Calendar sync failed: ' + e);
@@ -1049,7 +1087,12 @@ function getDocs(req) {
       }
     }
   } catch (e2) {
-    return { configured: true, rootUrl: url, items: [], error: 'The app could not read that folder. Check the link on the Admin page, and that the person who installed the app can open it.' };
+    Logger.log('Drive folder could not be read: ' + e2);
+    var why = String((e2 && e2.message) || e2);
+    var fix = /permission|authoriz|scope/i.test(why)
+      ? 'The app has not been allowed to read Google Drive yet. In the Apps Script editor, replace appsscript.json with the current one (Project Settings > "Show appsscript.json manifest file"), run "setup" once and approve the Drive permission, then deploy a new version.'
+      : 'Check the link on the Admin page, and that the person who installed the app can open the folder.';
+    return { configured: true, rootUrl: url, items: [], error: 'The app could not read that folder. ' + fix + ' (Google said: ' + why.slice(0, 200) + ')' };
   }
   try { cache.put(key, JSON.stringify(out), 900); } catch (e3) { /* too big to cache; it still works, just slower */ }
   return out;
@@ -1217,7 +1260,7 @@ function sendMeetingMail_(ss, settings, id, kind) {
     return { title: t.title, who: people, due: t.due };
   });
   var sent = 0, missing = [];
-  teachers.filter(function (t) { return t.active && t.name; }).forEach(function (t) {
+  meetingPeople_(m, teachers).forEach(function (t) {
     if (!t.email) { missing.push(t.name); return; }
     var msg = buildMeetingEmail_(kind, m, {
       person: t, items: openItemsFor_(tasks, teachers, t.name, today), actions: actions,
@@ -1364,4 +1407,205 @@ function runTeamDaily_(force) {
     said.push('Task emails are switched off.');
   }
   return { message: said.join(' ') };
+}
+
+/* ------------------------------------------------------------------ */
+/* Holiday gift swap (a temporary page)                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The swap is kept in the script properties, not in the sheet, so nobody can
+ * read who has whom by opening a tab. Each person is only ever sent their own
+ * match. Ending the swap deletes it and the page disappears.
+ * Stored as { limit, when, note, people: [names], pairs: { giver: receiver }, drawn, emailed }
+ */
+var SWAP_KEY = 'giftSwap';
+
+function readSwap_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(SWAP_KEY);
+  if (!raw) return null;
+  try { var s = JSON.parse(raw); return s && s.pairs ? s : null; } catch (e) { return null; }
+}
+
+function writeSwap_(s) { PropertiesService.getScriptProperties().setProperty(SWAP_KEY, JSON.stringify(s)); }
+
+/** What one person is allowed to see: the rules, who is in, and their own match. Never the whole list. */
+function swapBoot_(user) {
+  var s = readSwap_();
+  if (!s) return null;
+  var me = s.people.filter(function (n) { return norm_(n) === norm_(user.name); })[0];
+  var out = { limit: s.limit, when: s.when, note: s.note, people: s.people, inIt: !!me, mine: me ? s.pairs[me] : '', drawn: s.drawn, emailed: s.emailed || '' };
+  if (user.isAdmin) out.pending = Object.keys(s.pending || {});      // who still needs telling about a change
+  return out;
+}
+
+/**
+ * Takes people out of the loop and puts new ones in, moving as few matches as
+ * possible. When someone leaves, whoever had them takes over the person they
+ * had: one match changes. When someone joins, they slot in between one
+ * existing pair: one match changes and the newcomer gets one. Returns
+ * { name: 'changed' | 'new' } for everyone whose match is different.
+ */
+function swapAmend_(pairs, leaving, joining) {
+  var touched = {};
+  leaving.forEach(function (x) {
+    var giver = Object.keys(pairs).filter(function (n) { return pairs[n] === x; })[0];
+    pairs[giver] = pairs[x];
+    delete pairs[x];
+    delete touched[x];
+    if (!touched[giver]) touched[giver] = 'changed';
+  });
+  joining.forEach(function (x) {
+    var givers = Object.keys(pairs);
+    var giver = givers[Math.floor(Math.random() * givers.length)];
+    pairs[x] = pairs[giver];
+    pairs[giver] = x;
+    touched[x] = 'new';
+    if (!touched[giver]) touched[giver] = 'changed';
+  });
+  return touched;
+}
+
+/** Gives every name one other name, in a single loop, so nobody draws themselves. */
+function swapDraw_(names) {
+  var a = names.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  var pairs = {};
+  a.forEach(function (n, k) { pairs[n] = a[(k + 1) % a.length]; });
+  return pairs;
+}
+
+/**
+ * Starts the swap or changes its rules.
+ * req = { people: [names], limit, when, note, redraw }
+ * Changing who is in moves as few matches as possible (see swapAmend_).
+ * Everyone is only drawn again when redraw is true.
+ */
+function adminSwapSave(req) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  var settings = readSettings_(ss);
+  var asked = req.people instanceof Array ? req.people : [];
+  var people = readTeachers_(ss).filter(function (t) { return t.active && t.name && hasName_(asked, t.name); }).map(function (t) { return t.name; });
+  if (people.length < 3) throw new Error('A gift swap needs at least three people.');
+  var limit = line_(req.limit, 20) || '$40';
+  if (/^\d+(\.\d\d)?$/.test(limit)) limit = '$' + limit;
+  var next = readMeetings_(ss, settings).filter(function (m) { return !m.cancelled && m.date >= todayYmd_(); })[0];
+  var when = line_(req.when, 140) || ('at our next meeting' + (next ? ' on ' + prettyDate_(next.date) : ''));
+  var old = readSwap_();
+  var rules = { limit: limit, when: when, note: clean_(req.note).slice(0, 600), people: people };
+  if (!old || req.redraw) {
+    rules.pairs = swapDraw_(people); rules.drawn = todayYmd_(); rules.emailed = ''; rules.pending = {};
+    writeSwap_(rules);
+    return { boot: bootstrap_(ss, user), message: 'Names drawn for ' + people.length + ' people. Nobody has been emailed yet.' };
+  }
+  var leaving = old.people.filter(function (n) { return !hasName_(people, n); });
+  var joining = people.filter(function (n) { return !hasName_(old.people, n); });
+  var touched = swapAmend_(old.pairs, leaving, joining);
+  var pending = old.pending || {};
+  leaving.forEach(function (n) { delete pending[n]; });
+  // Before the first email goes out nobody knows their match, so there is nobody to update.
+  if (old.emailed) Object.keys(touched).forEach(function (n) { if (pending[n] !== 'new') pending[n] = touched[n]; });
+  rules.pairs = old.pairs; rules.drawn = old.drawn; rules.emailed = old.emailed || ''; rules.pending = pending;
+  writeSwap_(rules);
+  var said = [];
+  if (leaving.length) said.push(leaving.map(firstName_).join(', ') + (leaving.length === 1 ? ' is out.' : ' are out.'));
+  if (joining.length) said.push(joining.map(firstName_).join(', ') + (joining.length === 1 ? ' is in.' : ' are in.'));
+  var need = Object.keys(pending);
+  if (need.length && (leaving.length || joining.length)) said.push(need.map(firstName_).join(', ') + (need.length === 1 ? ' needs' : ' need') + ' an update email.');
+  return { boot: bootstrap_(ss, user), message: said.length ? said.join(' ') : 'Gift swap rules saved.' };
+}
+
+/** Every match, for the team leader only, and only when asked for. */
+function adminSwapList() {
+  requireAdmin_(SpreadsheetApp.getActiveSpreadsheet());
+  var swap = readSwap_();
+  if (!swap) throw new Error('There is no gift swap set up.');
+  return { pairs: swap.people.map(function (n) { return { from: n, to: swap.pairs[n] }; }) };
+}
+
+function buildSwapEmail_(name, target, swap, settings, appUrl, update) {
+  var coord = String(settings[S.COORD_NAME] || '').trim();
+  var url = linkFor_(appUrl, 'p', 'swap');
+  var rules = ['Spend up to ' + swap.limit + '.', 'Bring your gift ' + swap.when + '.', 'Keep it a secret until then!'];
+  var why = 'There has been a small change to who is in the gift swap, so a few names shifted. Sorry for the switch!';
+  var text = 'Hi ' + firstName_(name) + ',\n\n' + (update ? why + '\n\nYour new person is: ' : 'The names are drawn for our holiday gift swap.\n\nThis year you drew: ') + target + '\n\n' +
+    rules.map(function (r) { return '- ' + r; }).join('\n') + (swap.note ? '\n\n' + swap.note : '') + (url ? '\n\n' + url : '') + '\n\nHappy holidays!' + (coord ? '\n' + coord : '');
+  // Email programs drop most styling, so the holiday look is plain colours, borders and emoji only.
+  var lights = '&#128308; &#128993; &#128994; &#128309; &#128308; &#128993; &#128994; &#128309; &#128308; &#128993; &#128994; &#128309;';
+  var html = mailWrap_(
+    '<div style="background:#14532d;border-radius:12px;padding:16px 18px 26px;text-align:center;color:#ffffff">' +
+      '<div style="font-size:11px;letter-spacing:6px;line-height:1">' + lights + '</div>' +
+      '<div style="color:#fde68a;font-size:13px;font-weight:bold;letter-spacing:1px;margin-top:18px">&#10052; HOLIDAY GIFT SWAP &#10052;</div>' +
+      '<div style="font-size:21px;font-weight:bold;margin:6px 0 14px">Hi ' + esc_(firstName_(name)) + (update ? ', your new person is' : ', this year you drew') + '</div>' +
+      '<div style="display:inline-block;background:#ffffff;color:#14532d;border:3px dashed #c0392b;border-radius:12px;padding:10px 26px;font-size:26px;font-weight:bold">&#127873; ' + esc_(target) + '</div>' +
+    '</div>' + (update ? '<p>' + esc_(why) + '</p>' : '') +
+    '<div style="border:1px solid #d9dee4;border-left:5px solid #c0392b;border-radius:8px;padding:12px 16px;margin:14px 0">' +
+      '<div style="font-weight:bold;color:#14532d;margin-bottom:4px">&#10024; The rules</div>' +
+      '<ul style="padding-left:20px;margin:0">' + rules.map(function (r) { return '<li>' + esc_(r) + '</li>'; }).join('') + '</ul></div>' +
+    (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') +
+    (url ? '<div style="margin:14px 0;text-align:center"><a href="' + esc_(url) + '" style="background:#c0392b;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:6px;display:inline-block;font-weight:bold">Open the gift swap page</a></div>' : '') +
+    '<p style="text-align:center">&#10052; Happy holidays! &#10052;' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
+  return { subject: update ? 'Gift swap update: you have a new person' : 'Holiday gift swap ' + swap.when + '! Find out who you got', text: text, html: html };
+}
+
+/** Emails each person in the swap their own match. */
+function adminSwapEmail() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  var settings = readSettings_(ss);
+  var swap = readSwap_();
+  if (!swap) throw new Error('There is no gift swap set up.');
+  var teachers = readTeachers_(ss), appUrl = appUrl_(settings), sent = 0, missing = [];
+  swap.people.forEach(function (name) {
+    var t = teachers.filter(function (x) { return norm_(x.name) === norm_(name); })[0];
+    if (!t || !t.email) { missing.push(name); return; }
+    sendTeamMail_(t.email, buildSwapEmail_(name, swap.pairs[name], swap, settings, appUrl), settings);
+    sent++;
+  });
+  if (!sent) throw new Error('Nobody in the swap has an email address yet. Add them on the Admin page.');
+  swap.emailed = todayYmd_();
+  swap.pending = {};
+  writeSwap_(swap);
+  return {
+    boot: bootstrap_(ss, user),
+    message: 'Emailed ' + sent + (sent === 1 ? ' person' : ' people') + ' their match.' + (missing.length ? ' No address for: ' + missing.join(', ') + '. They can see theirs on the Gift swap page.' : '')
+  };
+}
+
+/** Emails only the people whose match changed since the last email. */
+function adminSwapEmailChanged() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  var settings = readSettings_(ss);
+  var swap = readSwap_();
+  if (!swap) throw new Error('There is no gift swap set up.');
+  var pending = swap.pending || {}, names = Object.keys(pending);
+  if (!names.length) throw new Error('Nobody is waiting on an update.');
+  var teachers = readTeachers_(ss), appUrl = appUrl_(settings), sent = [], missing = [];
+  names.forEach(function (name) {
+    var t = teachers.filter(function (x) { return norm_(x.name) === norm_(name); })[0];
+    if (!t || !t.email) { missing.push(name); return; }
+    sendTeamMail_(t.email, buildSwapEmail_(name, swap.pairs[name], swap, settings, appUrl, pending[name] !== 'new'), settings);
+    sent.push(name);
+    delete pending[name];
+  });
+  if (!sent.length) throw new Error('No email address for ' + missing.join(', ') + '. Add it on the Admin page, or tell them in person.');
+  swap.pending = pending;
+  writeSwap_(swap);
+  return {
+    boot: bootstrap_(ss, user),
+    message: 'Update sent to ' + sent.map(firstName_).join(', ') + '.' + (missing.length ? ' No address for: ' + missing.join(', ') + '.' : '')
+  };
+}
+
+/** Ends the swap: the matches are deleted and the page goes away. */
+function adminSwapEnd() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  PropertiesService.getScriptProperties().deleteProperty(SWAP_KEY);
+  return { boot: bootstrap_(ss, user), message: 'The gift swap is closed and its page is gone.' };
 }

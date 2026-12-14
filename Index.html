@@ -30,6 +30,21 @@
   .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 10px 0; }
   .card.now { border-color: var(--accent); border-width: 2px; }
+  /* holiday gift swap */
+  .swaphero { position: relative; overflow: hidden; text-align: center; color: #fff; border-radius: 14px; padding: 44px 20px 30px; margin-bottom: 16px;
+    background: radial-gradient(circle at 20% 0%, #2f8f5b 0, transparent 55%), radial-gradient(circle at 85% 100%, #c0392b 0, transparent 55%), #14532d; }
+  .swaphero .eyebrow { color: #fde68a; }
+  .swaphero h2 { margin: 6px 0 14px; font-size: 24px; color: #fff; }
+  .swaphero .drawn { font-size: 34px; font-weight: 800; background: #fff; color: #14532d; display: inline-block; padding: 10px 26px; border-radius: 12px; border: 3px dashed #c0392b; }
+  .swaphero .peek { background: #fff; color: #a12b2b; border-color: #fff; font-weight: 700; font-size: 17px; padding: 12px 22px; }
+  .swaphero .hint { margin-top: 10px; color: #d9f2e2; font-size: 14px; }
+  .swaphero .linkbtn { display: block; margin: 10px auto 0; color: #fde68a; }
+  .swaphero .flakes { position: absolute; inset: 26px 0 auto; font-size: 30px; letter-spacing: 4.6em; opacity: .18; white-space: nowrap; pointer-events: none; }
+  .swaphero .lights { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-around; border-top: 2px solid rgba(255,255,255,.35); }
+  .swaphero .lights i { width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; margin-top: 3px; background: #fde047; box-shadow: 0 0 8px currentColor; color: #fde047; }
+  .swaphero .lights i:nth-child(4n+1) { background: #f87171; color: #f87171; }
+  .swaphero .lights i:nth-child(4n+2) { background: #60a5fa; color: #60a5fa; }
+  .swaphero .lights i:nth-child(4n+3) { background: #4ade80; color: #4ade80; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
   .muted { color: var(--muted); }
   .small { font-size: 13.5px; }
@@ -207,7 +222,7 @@ var OPEN = <?!= open ?>;
   'use strict';
 
   var state = {
-    boot: BOOT, page: 'home', busy: false,
+    boot: BOOT, page: 'home', busy: false, swapForm: null, swapShow: false, swapList: null,
     // Student of the Week
     tab: 'mine', editing: null, filter: 'SOTW', search: '', showPast: false, editTeacher: null, submit: null,
     // Meetings
@@ -474,12 +489,13 @@ var OPEN = <?!= open ?>;
     var newConcerns = b.me.isAdmin ? b.concerns.filter(function (c) { return c.status === 'New'; }).length : 0;
     var myTurns = b.hasSotw ? b.assignments.filter(function (a) { return isMine(a) && !isDone(a) && daysUntil(a.due) <= 7; }).length : 0;
     html += '<nav class="nav" aria-label="Sections">' + navBtn('home', 'Home') + navBtn('meetings', 'Meetings') + navBtn('tasks', 'Tasks', mineOpen) +
-      navBtn('concerns', 'Student concerns', newConcerns) + (b.hasSotw ? navBtn('sotw', 'Student of the Week', myTurns) : '') + navBtn('docs', 'Documents') +
+      navBtn('concerns', 'Student concerns', newConcerns) + (b.hasSotw ? navBtn('sotw', 'Student of the Week', myTurns) : '') + navBtn('docs', 'Documents') + (b.swap ? navBtn('swap', '🎁 Gift swap') : '') +
       (b.me.isAdmin ? navBtn('admin', 'Admin') : '') + '</nav>';
     if (state.page === 'meetings') html += meetingsView();
     else if (state.page === 'tasks') html += tasksView();
     else if (state.page === 'concerns') html += concernsView();
     else if (state.page === 'docs') html += docsView();
+    else if (state.page === 'swap' && b.swap) html += swapView();
     else if (state.page === 'admin' && b.me.isAdmin) html += teamAdminView();
     else if (sotw) {
       html += '<div class="tabs" role="tablist">' + tabBtn('mine', 'My turns') + tabBtn('all', 'Schedule &amp; winners') + (b.me.isAdmin ? tabBtn('admin', 'Collect &amp; submit') : '') + '</div>';
@@ -1085,6 +1101,19 @@ var OPEN = <?!= open ?>;
     return rooms.length ? '<div class="sub">Where</div>' + segPick(form, 'location', rooms, 'Where') : '';
   }
 
+  /** Who is invited, and a plain statement of what saving will and will not send. */
+  function invitePick(form) {
+    var b = state.boot, d = b.meetingDefaults, n = state[form].invited.length, who = n === b.people.length ? 'the whole team' : n === 1 ? '1 person' : n + ' people';
+    var days = (d.reminderDays || []).slice().sort(function (x, y) { return y - x; }).map(function (x) { return x === 0 ? 'on the morning of the meeting' : x + (x === 1 ? ' day' : ' days') + ' before'; });
+    var says = [];
+    says.push(d.calendarOn ? '<b>Saving sends a Google Calendar invite</b> to ' + who + ' ticked above.' : '<b>Saving does not send any email.</b>');
+    says.push(d.emailsOn && days.length ? 'A reminder email goes to ' + who + ' ' + days.join(' and ') + '.' : 'Automatic reminder emails are switched off.');
+    says.push('Only people ticked here are ever emailed or invited. Counselors, the principal and other contacts are never included.');
+    return '<div class="sub">Who is invited</div>' + chipPick(form, 'invited', b.people.map(function (p) { return [p.name, firstOf(p.name)]; }), 'Who is invited') +
+      '<div class="note info" style="margin-top:12px">' + says.join(' ') + '</div>';
+  }
+  function allNames() { return state.boot.people.map(function (p) { return p.name; }); }
+
   function meetingFormCard() {
     var f = state.meetingForm;
     return '<div class="card now"><h3>' + (f.id ? 'Change the meeting' : 'Add a meeting') + '</h3><div class="grid3">' +
@@ -1092,7 +1121,7 @@ var OPEN = <?!= open ?>;
       '<div>' + inp('meetingForm', 'start', { type: 'time', label: 'Starts' }) + '</div>' +
       '<div>' + inp('meetingForm', 'end', { type: 'time', label: 'Ends' }) + '</div></div>' + roomPick('meetingForm') + '<div class="grid2">' +
       '<div>' + inp('meetingForm', 'location', { label: 'Or another place', ph: 'Room' }) + '</div>' +
-      '<div>' + inp('meetingForm', 'title', { label: 'Name (optional)', ph: state.boot.department + ' meeting' }) + '</div></div>' +
+      '<div>' + inp('meetingForm', 'title', { label: 'Name (optional)', ph: state.boot.department + ' meeting' }) + '</div></div>' + invitePick('meetingForm') +
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveMeeting">Save</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
   }
 
@@ -1119,7 +1148,7 @@ var OPEN = <?!= open ?>;
       (dates.length ? dates.map(function (d) {
         return taken[d] ? '<span class="chip" style="opacity:.55;cursor:default" title="Already has a meeting">' + esc(pretty(d)) + ' ✓</span>'
           : '<button class="chip" data-act="toggle" data-form="seriesForm" data-k="skip" data-v="' + d + '" data-invert aria-pressed="' + (f.skip.indexOf(d) < 0) + '">' + esc(pretty(d)) + '</button>';
-      }).join('') : '<span class="muted">Pick a first date and an end date.</span>') + '</div>' +
+      }).join('') : '<span class="muted">Pick a first date and an end date.</span>') + '</div>' + invitePick('seriesForm') +
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveSeries"' + (picked ? '' : ' disabled') + '>Add ' + picked + ' meeting' + (picked === 1 ? '' : 's') + '</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
   }
 
@@ -1173,6 +1202,7 @@ var OPEN = <?!= open ?>;
       (m.eventId && !m.cancelled ? '<span class="pill plain">On Google Calendar</span> ' : '') +
       (m.notesSent ? '<span class="pill ok">Notes emailed ' + esc(pretty(m.notesSent)) + '</span> ' : '') +
       (after ? '<span class="muted small">Next meeting: ' + esc(pretty(after.date)) + '</span>' : '') + '</div></div></div>' +
+      (m.invited && m.invited.length ? '<div class="sub">Invited</div><div class="chips">' + m.invited.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div>' : '') +
       (m.attendees.length ? '<div class="sub">Here</div><div class="chips">' + m.attendees.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div>' : '');
     if (admin && !state.notesEdit) {
       html += '<div class="row" style="margin-top:14px"><div class="btns"><button class="btn primary" data-act="editNotes">Edit agenda and notes</button>' +
@@ -1226,7 +1256,9 @@ var OPEN = <?!= open ?>;
     var m = t.meetingId ? meetingById(t.meetingId) : null;
     var tick = has(t.people, b.me.name)
       ? '<button class="tick big" data-act="taskDone" data-id="' + esc(t.id) + '" data-done="' + (mineOpen ? '1' : '') + '" aria-pressed="' + !mineOpen + '" aria-label="' + (mineOpen ? 'Mark done: ' : 'Done. Undo: ') + esc(t.title) + '">' + (mineOpen ? '' : '✓') + '</button>'
-      : '<span class="tick big ghost" aria-hidden="true">' + (t.done ? '✓' : '') + '</span>';
+      : admin   // not the leader's own task: the circle ticks it off for everyone it is assigned to
+        ? '<button class="tick big" data-act="taskDoneFor" data-who="*" data-id="' + esc(t.id) + '" data-done="' + (t.done ? '' : '1') + '" aria-pressed="' + !!t.done + '" title="' + (t.done ? 'Reopen' : 'Mark done for ' + t.people.map(firstOf).join(', ')) + '" aria-label="' + (t.done ? 'Done. Reopen: ' : 'Mark done for everyone: ') + esc(t.title) + '">' + (t.done ? '✓' : '') + '</button>'
+        : '<span class="tick big ghost" aria-hidden="true">' + (t.done ? '✓' : '') + '</span>';
     var html = '<div class="task' + (t.done || mineDone ? ' done' : '') + '">' + tick + '<div style="flex:1;min-width:0"><div class="row" style="align-items:flex-start"><b class="ttl">' + esc(t.title) + '</b>' + taskDue(t) + '</div>';
     if (o.compact) return html + '</div></div>';
     if (t.details) html += '<div class="mdbox small">' + md(t.details) + '</div>';
@@ -1279,6 +1311,55 @@ var OPEN = <?!= open ?>;
     return html;
   }
   function meetingViewOpen() { return state.page === 'meetings' && !!state.meetingId; }
+
+  /* ---------- holiday gift swap (temporary page) ---------- */
+  function swapFormCard() {
+    var b = state.boot, f = state.swapForm, changed = b.swap && (f.people.length !== b.swap.people.length || f.people.some(function (n) { return !has(b.swap.people, n); }));
+    return '<div class="card now"><h3>' + (b.swap ? 'Change the gift swap' : 'Set up a gift swap') + '</h3>' +
+      '<div class="sub" style="margin-top:0">Who is in</div>' + chipPick('swapForm', 'people', b.people.map(function (p) { return [p.name, firstOf(p.name)]; }), 'Who is in') +
+      '<div class="grid2"><div>' + inp('swapForm', 'limit', { label: 'Spending limit', ph: '$40' }) + '</div>' +
+      '<div>' + inp('swapForm', 'when', { label: 'Gifts are swapped…', ph: 'at our next meeting' }) + '</div></div>' +
+      inp('swapForm', 'note', { type: 'textarea', label: 'Anything else to say (optional)', rows: 2 }) +
+      '<div class="note info" style="margin-top:12px">' + (b.swap
+        ? (changed ? '<b>Saving moves as few matches as it can.</b> If someone drops out, the person who had them takes over their match and nobody else changes. You can then email just the people affected.' : 'Saving keeps the matches as they are.')
+        : '<b>Saving draws the names but emails nobody.</b> You send the emails yourself from the Gift swap page.') +
+      ' The matches are not written to the sheet.</div>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveSwap">' + (b.swap ? 'Save' : 'Draw the names') + '</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
+  }
+  function swapView() {
+    var b = state.boot, w = b.swap, admin = b.me.isAdmin;
+    var html = '<div class="swaphero"><div class="lights" aria-hidden="true">' + new Array(15).join('<i></i>') + '</div>' +
+      '<div class="flakes" aria-hidden="true">❄ ✦ ✧ ❄</div><div class="eyebrow">❄ Holiday gift swap ❄</div>';
+    if (w.inIt) {
+      html += state.swapShow
+        ? '<h2>You drew</h2><div class="drawn">🎁 ' + esc(w.mine) + '</div><button class="linkbtn" data-act="swapShow">Hide</button>'
+        : '<h2>Your name is in the hat!</h2><button class="btn peek" data-act="swapShow">🎁 See who I drew</button><div class="hint">Psst… check nobody is peeking first.</div>';
+    } else {
+      html += '<h2>Happy holidays!</h2><div class="hint">You are sitting this one out.</div>';
+    }
+    html += '</div><div class="cols"><div class="card"><h3>The rules</h3><ul class="plain" style="margin:0;padding-left:20px;line-height:1.9">' +
+      '<li>Spend up to <b>' + esc(w.limit) + '</b>.</li><li>Bring your gift <b>' + esc(w.when) + '</b>.</li><li>Keep it a secret until then.</li></ul>' +
+      (w.note ? '<div class="mdbox" style="margin-top:10px">' + md(w.note) + '</div>' : '') + '</div>' +
+      '<div class="card"><h3>Who is in</h3><div class="chips">' + w.people.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div></div></div>';
+    if (admin) {
+      var pend = w.pending || [], pendNames = pend.map(firstOf).join(', ');
+      html += '<h2>Running the swap</h2>' + (state.swapForm ? swapFormCard() : '<div class="card">' +
+        (pend.length ? '<div class="note warn"><b>' + esc(pendNames) + (pend.length === 1 ? ' has' : ' have') + ' a new match</b> and ' + (pend.length === 1 ? 'has' : 'have') + ' not been told yet. ' +
+          '<button class="btn sm" data-act="emailSwapChanged" style="margin-left:6px">Email ' + esc(pendNames) + ' an update</button></div>' : '') +
+        '<p style="margin-top:0">' +
+        (w.emailed ? '<span class="pill ok">Emailed ' + esc(pretty(w.emailed)) + '</span> Everyone has been sent their match.' : '<span class="pill warn">Not emailed yet</span> Names were drawn ' + esc(pretty(w.drawn)) + '.') +
+        '</p><div class="btns"><button class="btn primary" data-act="emailSwap">' + (w.emailed ? 'Email everyone again' : 'Email everyone their match') + '</button>' +
+        '<button class="btn" data-act="editSwap">Change the rules or who is in</button>' +
+        '<button class="btn" data-act="swapList">' + (state.swapList ? 'Hide who has who' : 'See who has who') + '</button></div>' +
+        (state.swapList ? '<table class="list" style="margin-top:12px"><tbody>' + state.swapList.map(function (r) {
+          return '<tr><td><b>' + esc(r.from) + '</b></td><td class="muted">has</td><td>🎁 ' + esc(r.to) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '') +
+        '<details class="more"><summary>More</summary><div class="btns" style="margin-top:4px"><button class="btn sm" data-act="redrawSwap">Draw the names again</button>' +
+        '<button class="btn sm" data-act="endSwap">Close the swap</button></div></details>' +
+        '<div class="help" style="margin-top:10px">Each person gets their own email with only their match in it. The full list is not kept in the sheet, and only you can open it here.</div></div>');
+    }
+    return html;
+  }
 
   /* ---------- student concerns ---------- */
   var SAFETY = 'If a student may be in danger, or may hurt themselves or someone else, tell a counselor or an administrator in person right now. Do not wait on this form.';
@@ -1617,6 +1698,10 @@ var OPEN = <?!= open ?>;
       '<div class="btns" style="margin-top:16px"><button class="btn primary" data-admin="saveSettings">Save</button>' +
       (b.sheetUrl ? link(b.sheetUrl, 'Open the team sheet', 'btn') : '') +
       (b.concernsSheetUrl ? link(b.concernsSheetUrl, 'Open the private concerns sheet', 'btn') : '') + '</div></div>';
+    if (!b.swap) {
+      html += '<h2>Holiday gift swap</h2>' + (state.swapForm ? swapFormCard() : '<div class="card"><div class="row"><div>Draw names for a team gift swap. Everyone gets one other person, and a Gift swap page appears for the team until you close it.</div>' +
+        '<button class="btn" data-act="newSwap">Set up a gift swap</button></div></div>');
+    }
     return html;
   }
 
@@ -1629,7 +1714,7 @@ var OPEN = <?!= open ?>;
     if (page === 'docs' && state.boot.driveUrl && state.docs.status === 'idle') loadDocs(false);
     render(); window.scrollTo(0, 0);
   }
-  function closeForms() { state.meetingForm = null; state.seriesForm = null; state.taskForm = null; state.concernForm = null; state.linkForm = null; state.contactForm = null; }
+  function closeForms() { state.meetingForm = null; state.seriesForm = null; state.taskForm = null; state.concernForm = null; state.linkForm = null; state.contactForm = null; state.swapForm = null; }
   function openMeeting(id, focus) {
     state.page = 'meetings'; state.meetingId = id; state.notesEdit = null; state.agendaNew = { text: '' }; closeForms();
     render(); window.scrollTo(0, 0);
@@ -1684,18 +1769,19 @@ var OPEN = <?!= open ?>;
     newMeeting: function (el, ymd) {
       var d = state.boot.meetingDefaults;
       closeForms();
-      state.meetingForm = { id: '', date: ymd || '', start: d.start, end: d.end, location: d.location, title: '' };
+      state.meetingForm = { id: '', date: ymd || '', start: d.start, end: d.end, location: d.location, title: '', invited: allNames() };
       render(); window.scrollTo(0, 0);
     },
     editMeeting: function () {
       var m = meetingById(state.meetingId);
       closeForms();
-      state.meetingForm = { id: m.id, date: m.date, start: m.start, end: m.end, location: m.location, title: m.title };
+      state.meetingForm = { id: m.id, date: m.date, start: m.start, end: m.end, location: m.location, title: m.title, invited: m.invited && m.invited.length ? m.invited.slice() : allNames() };
       render();
     },
     saveMeeting: function () {
       var f = state.meetingForm;
       if (!f.date) return toast('Pick a date for the meeting.', true);
+      if (!f.invited.length) return toast('Pick at least one person for the meeting.', true);
       act('adminSaveMeeting', f, function (res) {
         state.meetingForm = null;
         var p = f.date.split('-'); state.cal = { y: +p[0], m: +p[1] - 1 };
@@ -1708,13 +1794,14 @@ var OPEN = <?!= open ?>;
       if (!(last && last.date >= b.today)) while (utc(first).getUTCDay() !== 1) first = addDays(first, 1);
       var y = +b.today.slice(0, 4) + (+b.today.slice(5, 7) >= 7 ? 1 : 0);
       closeForms();
-      state.seriesForm = { first: first, every: 2, until: y + '-06-15', start: d.start, end: d.end, location: d.location, skip: [] };
+      state.seriesForm = { first: first, every: 2, until: y + '-06-15', start: d.start, end: d.end, location: d.location, skip: [], invited: allNames() };
       render();
     },
     saveSeries: function () {
       var f = state.seriesForm;
       var dates = seriesDates(f).filter(function (d) { return f.skip.indexOf(d) < 0; });
-      act('adminAddMeetings', { dates: dates, start: f.start, end: f.end, location: f.location }, function () { state.seriesForm = null; });
+      if (!f.invited.length) return toast('Pick at least one person for the meetings.', true);
+      act('adminAddMeetings', { dates: dates, start: f.start, end: f.end, location: f.location, invited: f.invited }, function () { state.seriesForm = null; });
     },
     moreMeetings: function () { state.moreMeetings = true; render(); },
     morePast: function () { state.morePast = true; render(); },
@@ -1755,6 +1842,45 @@ var OPEN = <?!= open ?>;
       if (!confirm('Cancel the meeting on ' + fullDate(m.date) + '?')) return;
       var tell = m.date >= state.boot.today && confirm('Email the team that it is cancelled?\n\nOK = send the email. Cancel = do not email anyone.');
       act('adminCancelMeeting', { id: m.id, cancelled: true, email: tell });
+    },
+    newSwap: function () {
+      var b = state.boot, m = nextMeeting();
+      closeForms();
+      state.swapForm = { people: b.people.map(function (p) { return p.name; }), limit: '$40', when: 'at our next meeting' + (m ? ' on ' + fullDate(m.date) : ''), note: '' };
+      render();
+    },
+    editSwap: function () {
+      var w = state.boot.swap;
+      closeForms();
+      state.swapForm = { people: w.people.slice(), limit: w.limit, when: w.when, note: w.note || '' };
+      render();
+    },
+    saveSwap: function () {
+      var f = state.swapForm;
+      if (f.people.length < 3) return toast('A gift swap needs at least three people.', true);
+      act('adminSwapSave', f, function () { state.swapForm = null; state.swapShow = false; state.swapList = null; state.page = 'swap'; });
+    },
+    swapShow: function () { state.swapShow = !state.swapShow; render(); },
+    swapList: function () {
+      if (state.swapList) { state.swapList = null; return render(); }
+      if (confirm('This shows every match, including who has you. Show it?')) act('adminSwapList', null, function (res) { state.swapList = res.pairs; });
+    },
+    emailSwapChanged: function () {
+      var names = (state.boot.swap.pending || []).map(firstOf).join(', ');
+      if (confirm('Email ' + names + ' their new match now? Nobody else is emailed.')) act('adminSwapEmailChanged');
+    },
+    emailSwap: function () {
+      var w = state.boot.swap;
+      if (confirm('Email ' + w.people.length + ' people their gift swap match now?')) act('adminSwapEmail');
+    },
+    redrawSwap: function () {
+      var w = state.boot.swap;
+      if (confirm('Draw the names again? Everyone gets a new person' + (w.emailed ? ', and the emails already sent will be wrong until you email everyone again.' : '.'))) {
+        act('adminSwapSave', { people: w.people, limit: w.limit, when: w.when, note: w.note, redraw: true }, function () { state.swapShow = false; state.swapList = null; });
+      }
+    },
+    endSwap: function () {
+      if (confirm('Close the gift swap? The matches are deleted and the page disappears for everyone.')) act('adminSwapEnd', null, function () { state.page = 'home'; });
     },
     deleteMeeting: function () {
       var m = meetingById(state.meetingId);
@@ -1943,7 +2069,7 @@ var OPEN = <?!= open ?>;
 
   // Links in emails open straight to the right place.
   if (!state.boot.denied) {
-    var pages = ['home', 'meetings', 'tasks', 'concerns', 'sotw', 'docs', 'admin'];
+    var pages = ['home', 'meetings', 'tasks', 'concerns', 'sotw', 'docs', 'admin'].concat(state.boot.swap ? ['swap'] : []);
     if (OPEN.a && byId(OPEN.a)) { state.page = 'sotw'; openEditor(OPEN.a); }
     else if (OPEN.m && meetingById(OPEN.m)) openMeeting(OPEN.m);
     else if (OPEN.c && concernById(OPEN.c)) { if (state.boot.me.isAdmin) openConcern(OPEN.c); else go('concerns'); }
