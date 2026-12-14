@@ -541,7 +541,7 @@ test('gift swap: everyone gets someone else, sees only their own match, and it c
   });
   assert.equal(res.boot.swap.emailed, '2026-12-10');
 
-  c.adminSwapSave({ people: ['Ana Ruiz', 'Ben Stone', 'Cy Young'] });
+  c.adminSwapSave({ people: ['Ana Ruiz', 'Ben Stone', 'Cy Young'], redraw: true });
   assert.equal(c.getBootstrap().swap.emailed, '');             // a new draw has not been emailed
   env.as('ana'); env.sheets.Teachers.getRange(5, 2).setValue('dnew@school.org');
   env.who.active = 'dnew@school.org';
@@ -551,4 +551,71 @@ test('gift swap: everyone gets someone else, sees only their own match, and it c
   env.as('cy');
   c.adminSwapEnd();
   assert.equal(c.getBootstrap().swap, null);
+});
+
+test('gift swap: someone can back out, only their giver changes, and only that person is emailed', () => {
+  const env = ready();
+  const c = env.ctx;
+  c.adminSaveTeacher({ key: '', name: 'Dee New', email: 'dnew@school.org', role: 'Teacher', active: true });
+  c.adminSaveTeacher({ key: '', name: 'Eli Park', email: 'epark@school.org', role: 'Teacher', active: true });
+  const all = ['Ana Ruiz', 'Ben Stone', 'Cy Young', 'Dee New', 'Eli Park'];
+  const stored = () => JSON.parse(env.props.giftSwap);
+  const valid = people => {
+    const p = stored().pairs;
+    assert.deepEqual(Object.keys(p).sort(), people.slice().sort());
+    assert.deepEqual(Object.values(p).sort(), people.slice().sort());
+    people.forEach(n => assert.notEqual(p[n], n));
+  };
+
+  // Before anything is emailed, a change needs no update email.
+  c.adminSwapSave({ people: all });
+  let res = c.adminSwapSave({ people: all.filter(n => n !== 'Eli Park') });
+  assert.deepEqual(plain(res.boot.swap.pending), []);
+  c.adminSwapSave({ people: all, redraw: true });
+  c.adminSwapEmail();
+  const before = stored().pairs;
+  const giver = all.filter(n => before[n] === 'Dee New')[0];
+
+  // The leader can see the whole list when they ask; nobody else can.
+  assert.deepEqual(plain(c.adminSwapList().pairs), all.map(n => ({ from: n, to: before[n] })));
+  env.as('ana');
+  assert.throws(() => c.adminSwapList(), /team leader/);
+  assert.equal(c.getBootstrap().swap.pending, undefined);
+  env.as('cy');
+
+  // Dee backs out: whoever had Dee now has Dee's person, and nobody else moves.
+  const left = all.filter(n => n !== 'Dee New');
+  res = c.adminSwapSave({ people: left, limit: '$40' });
+  valid(left);
+  const after = stored().pairs;
+  assert.equal(after[giver], before['Dee New']);
+  left.filter(n => n !== giver).forEach(n => assert.equal(after[n], before[n]));
+  assert.deepEqual(plain(res.boot.swap.pending), [giver]);
+  assert.match(res.message, /Dee is out\..*needs an update email/);
+  assert.equal(res.boot.swap.emailed, '2026-12-10');           // the others' emails still stand
+
+  env.mail.length = 0;
+  res = c.adminSwapEmailChanged();
+  assert.equal(env.mail.length, 1);
+  assert.equal(env.mail[0].subject, 'Gift swap update: you have a new person');
+  assert.ok(env.mail[0].body.includes('Your new person is: ' + after[giver]));
+  assert.deepEqual(plain(res.boot.swap.pending), []);
+  assert.throws(() => c.adminSwapEmailChanged(), /Nobody is waiting/);
+
+  // Dee comes back: she slots in between one pair and gets the ordinary email.
+  res = c.adminSwapSave({ people: all });
+  valid(all);
+  const again = stored().pairs;
+  assert.equal(all.filter(n => n !== 'Dee New' && again[n] !== after[n]).length, 1);
+  assert.equal(plain(res.boot.swap.pending).length, 2);
+  env.mail.length = 0;
+  c.adminSwapEmailChanged();
+  const dee = env.mail.filter(m => m.to === 'dnew@school.org')[0];
+  assert.match(dee.subject, /Find out who you got/);
+  assert.equal(env.mail.filter(m => /update/.test(m.subject)).length, 1);
+
+  // Two people out at once still leaves one clean loop.
+  c.adminSwapSave({ people: ['Ana Ruiz', 'Ben Stone', 'Cy Young'] });
+  valid(['Ana Ruiz', 'Ben Stone', 'Cy Young']);
+  assert.throws(() => c.adminSwapSave({ people: ['Ana Ruiz', 'Ben Stone'] }), /at least three/);
 });

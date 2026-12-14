@@ -222,7 +222,7 @@ var OPEN = <?!= open ?>;
   'use strict';
 
   var state = {
-    boot: BOOT, page: 'home', busy: false, swapForm: null, swapShow: false,
+    boot: BOOT, page: 'home', busy: false, swapForm: null, swapShow: false, swapList: null,
     // Student of the Week
     tab: 'mine', editing: null, filter: 'SOTW', search: '', showPast: false, editTeacher: null, submit: null,
     // Meetings
@@ -1321,10 +1321,10 @@ var OPEN = <?!= open ?>;
       '<div>' + inp('swapForm', 'when', { label: 'Gifts are swapped…', ph: 'at our next meeting' }) + '</div></div>' +
       inp('swapForm', 'note', { type: 'textarea', label: 'Anything else to say (optional)', rows: 2 }) +
       '<div class="note info" style="margin-top:12px">' + (b.swap
-        ? (changed ? '<b>The people have changed, so saving draws the names again.</b> Email everyone afterwards so they have their new match.' : 'Saving keeps the matches as they are.')
+        ? (changed ? '<b>Saving moves as few matches as it can.</b> If someone drops out, the person who had them takes over their match and nobody else changes. You can then email just the people affected.' : 'Saving keeps the matches as they are.')
         : '<b>Saving draws the names but emails nobody.</b> You send the emails yourself from the Gift swap page.') +
-      ' The matches are not written to the sheet, and you only see your own.</div>' +
-      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveSwap">' + (b.swap && !changed ? 'Save' : 'Draw the names') + '</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
+      ' The matches are not written to the sheet.</div>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn primary" data-act="saveSwap">' + (b.swap ? 'Save' : 'Draw the names') + '</button><button class="btn" data-act="closeForms">Cancel</button></div></div>';
   }
   function swapView() {
     var b = state.boot, w = b.swap, admin = b.me.isAdmin;
@@ -1342,13 +1342,21 @@ var OPEN = <?!= open ?>;
       (w.note ? '<div class="mdbox" style="margin-top:10px">' + md(w.note) + '</div>' : '') + '</div>' +
       '<div class="card"><h3>Who is in</h3><div class="chips">' + w.people.map(function (n) { return '<span class="pill plain">' + esc(firstOf(n)) + '</span>'; }).join(' ') + '</div></div></div>';
     if (admin) {
-      html += '<h2>Running the swap</h2>' + (state.swapForm ? swapFormCard() : '<div class="card"><p style="margin-top:0">' +
+      var pend = w.pending || [], pendNames = pend.map(firstOf).join(', ');
+      html += '<h2>Running the swap</h2>' + (state.swapForm ? swapFormCard() : '<div class="card">' +
+        (pend.length ? '<div class="note warn"><b>' + esc(pendNames) + (pend.length === 1 ? ' has' : ' have') + ' a new match</b> and ' + (pend.length === 1 ? 'has' : 'have') + ' not been told yet. ' +
+          '<button class="btn sm" data-act="emailSwapChanged" style="margin-left:6px">Email ' + esc(pendNames) + ' an update</button></div>' : '') +
+        '<p style="margin-top:0">' +
         (w.emailed ? '<span class="pill ok">Emailed ' + esc(pretty(w.emailed)) + '</span> Everyone has been sent their match.' : '<span class="pill warn">Not emailed yet</span> Names were drawn ' + esc(pretty(w.drawn)) + '.') +
         '</p><div class="btns"><button class="btn primary" data-act="emailSwap">' + (w.emailed ? 'Email everyone again' : 'Email everyone their match') + '</button>' +
-        '<button class="btn" data-act="editSwap">Change the rules or people</button></div>' +
+        '<button class="btn" data-act="editSwap">Change the rules or who is in</button>' +
+        '<button class="btn" data-act="swapList">' + (state.swapList ? 'Hide who has who' : 'See who has who') + '</button></div>' +
+        (state.swapList ? '<table class="list" style="margin-top:12px"><tbody>' + state.swapList.map(function (r) {
+          return '<tr><td><b>' + esc(r.from) + '</b></td><td class="muted">has</td><td>🎁 ' + esc(r.to) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '') +
         '<details class="more"><summary>More</summary><div class="btns" style="margin-top:4px"><button class="btn sm" data-act="redrawSwap">Draw the names again</button>' +
         '<button class="btn sm" data-act="endSwap">Close the swap</button></div></details>' +
-        '<div class="help" style="margin-top:10px">Each person gets their own email with only their match in it. Nobody, including you, can see the whole list, and it is not kept in the sheet.</div></div>');
+        '<div class="help" style="margin-top:10px">Each person gets their own email with only their match in it. The full list is not kept in the sheet, and only you can open it here.</div></div>');
     }
     return html;
   }
@@ -1850,9 +1858,17 @@ var OPEN = <?!= open ?>;
     saveSwap: function () {
       var f = state.swapForm;
       if (f.people.length < 3) return toast('A gift swap needs at least three people.', true);
-      act('adminSwapSave', f, function () { state.swapForm = null; state.swapShow = false; state.page = 'swap'; });
+      act('adminSwapSave', f, function () { state.swapForm = null; state.swapShow = false; state.swapList = null; state.page = 'swap'; });
     },
     swapShow: function () { state.swapShow = !state.swapShow; render(); },
+    swapList: function () {
+      if (state.swapList) { state.swapList = null; return render(); }
+      if (confirm('This shows every match, including who has you. Show it?')) act('adminSwapList', null, function (res) { state.swapList = res.pairs; });
+    },
+    emailSwapChanged: function () {
+      var names = (state.boot.swap.pending || []).map(firstOf).join(', ');
+      if (confirm('Email ' + names + ' their new match now? Nobody else is emailed.')) act('adminSwapEmailChanged');
+    },
     emailSwap: function () {
       var w = state.boot.swap;
       if (confirm('Email ' + w.people.length + ' people their gift swap match now?')) act('adminSwapEmail');
@@ -1860,7 +1876,7 @@ var OPEN = <?!= open ?>;
     redrawSwap: function () {
       var w = state.boot.swap;
       if (confirm('Draw the names again? Everyone gets a new person' + (w.emailed ? ', and the emails already sent will be wrong until you email everyone again.' : '.'))) {
-        act('adminSwapSave', { people: w.people, limit: w.limit, when: w.when, note: w.note, redraw: true }, function () { state.swapShow = false; });
+        act('adminSwapSave', { people: w.people, limit: w.limit, when: w.when, note: w.note, redraw: true }, function () { state.swapShow = false; state.swapList = null; });
       }
     },
     endSwap: function () {

@@ -1434,7 +1434,36 @@ function swapBoot_(user) {
   var s = readSwap_();
   if (!s) return null;
   var me = s.people.filter(function (n) { return norm_(n) === norm_(user.name); })[0];
-  return { limit: s.limit, when: s.when, note: s.note, people: s.people, inIt: !!me, mine: me ? s.pairs[me] : '', drawn: s.drawn, emailed: s.emailed || '' };
+  var out = { limit: s.limit, when: s.when, note: s.note, people: s.people, inIt: !!me, mine: me ? s.pairs[me] : '', drawn: s.drawn, emailed: s.emailed || '' };
+  if (user.isAdmin) out.pending = Object.keys(s.pending || {});      // who still needs telling about a change
+  return out;
+}
+
+/**
+ * Takes people out of the loop and puts new ones in, moving as few matches as
+ * possible. When someone leaves, whoever had them takes over the person they
+ * had: one match changes. When someone joins, they slot in between one
+ * existing pair: one match changes and the newcomer gets one. Returns
+ * { name: 'changed' | 'new' } for everyone whose match is different.
+ */
+function swapAmend_(pairs, leaving, joining) {
+  var touched = {};
+  leaving.forEach(function (x) {
+    var giver = Object.keys(pairs).filter(function (n) { return pairs[n] === x; })[0];
+    pairs[giver] = pairs[x];
+    delete pairs[x];
+    delete touched[x];
+    if (!touched[giver]) touched[giver] = 'changed';
+  });
+  joining.forEach(function (x) {
+    var givers = Object.keys(pairs);
+    var giver = givers[Math.floor(Math.random() * givers.length)];
+    pairs[x] = pairs[giver];
+    pairs[giver] = x;
+    touched[x] = 'new';
+    if (!touched[giver]) touched[giver] = 'changed';
+  });
+  return touched;
 }
 
 /** Gives every name one other name, in a single loop, so nobody draws themselves. */
@@ -1452,7 +1481,8 @@ function swapDraw_(names) {
 /**
  * Starts the swap or changes its rules.
  * req = { people: [names], limit, when, note, redraw }
- * Names are only drawn again when the people change or redraw is true.
+ * Changing who is in moves as few matches as possible (see swapAmend_).
+ * Everyone is only drawn again when redraw is true.
  */
 function adminSwapSave(req) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1466,23 +1496,43 @@ function adminSwapSave(req) {
   var next = readMeetings_(ss, settings).filter(function (m) { return !m.cancelled && m.date >= todayYmd_(); })[0];
   var when = line_(req.when, 140) || ('at our next meeting' + (next ? ' on ' + prettyDate_(next.date) : ''));
   var old = readSwap_();
-  var same = old && old.people.length === people.length && people.every(function (n) { return hasName_(old.people, n); });
-  var keep = same && !req.redraw;
-  writeSwap_({
-    limit: limit, when: when, note: clean_(req.note).slice(0, 600), people: people,
-    pairs: keep ? old.pairs : swapDraw_(people), drawn: keep ? old.drawn : todayYmd_(), emailed: keep ? (old.emailed || '') : ''
-  });
-  return {
-    boot: bootstrap_(ss, user),
-    message: keep ? 'Gift swap rules saved.' : 'Names drawn for ' + people.length + ' people. Nobody has been emailed yet.'
-  };
+  var rules = { limit: limit, when: when, note: clean_(req.note).slice(0, 600), people: people };
+  if (!old || req.redraw) {
+    rules.pairs = swapDraw_(people); rules.drawn = todayYmd_(); rules.emailed = ''; rules.pending = {};
+    writeSwap_(rules);
+    return { boot: bootstrap_(ss, user), message: 'Names drawn for ' + people.length + ' people. Nobody has been emailed yet.' };
+  }
+  var leaving = old.people.filter(function (n) { return !hasName_(people, n); });
+  var joining = people.filter(function (n) { return !hasName_(old.people, n); });
+  var touched = swapAmend_(old.pairs, leaving, joining);
+  var pending = old.pending || {};
+  leaving.forEach(function (n) { delete pending[n]; });
+  // Before the first email goes out nobody knows their match, so there is nobody to update.
+  if (old.emailed) Object.keys(touched).forEach(function (n) { if (pending[n] !== 'new') pending[n] = touched[n]; });
+  rules.pairs = old.pairs; rules.drawn = old.drawn; rules.emailed = old.emailed || ''; rules.pending = pending;
+  writeSwap_(rules);
+  var said = [];
+  if (leaving.length) said.push(leaving.map(firstName_).join(', ') + (leaving.length === 1 ? ' is out.' : ' are out.'));
+  if (joining.length) said.push(joining.map(firstName_).join(', ') + (joining.length === 1 ? ' is in.' : ' are in.'));
+  var need = Object.keys(pending);
+  if (need.length && (leaving.length || joining.length)) said.push(need.map(firstName_).join(', ') + (need.length === 1 ? ' needs' : ' need') + ' an update email.');
+  return { boot: bootstrap_(ss, user), message: said.length ? said.join(' ') : 'Gift swap rules saved.' };
 }
 
-function buildSwapEmail_(name, target, swap, settings, appUrl) {
+/** Every match, for the team leader only, and only when asked for. */
+function adminSwapList() {
+  requireAdmin_(SpreadsheetApp.getActiveSpreadsheet());
+  var swap = readSwap_();
+  if (!swap) throw new Error('There is no gift swap set up.');
+  return { pairs: swap.people.map(function (n) { return { from: n, to: swap.pairs[n] }; }) };
+}
+
+function buildSwapEmail_(name, target, swap, settings, appUrl, update) {
   var coord = String(settings[S.COORD_NAME] || '').trim();
   var url = linkFor_(appUrl, 'p', 'swap');
   var rules = ['Spend up to ' + swap.limit + '.', 'Bring your gift ' + swap.when + '.', 'Keep it a secret until then!'];
-  var text = 'Hi ' + firstName_(name) + ',\n\nThe names are drawn for our holiday gift swap.\n\nThis year you drew: ' + target + '\n\n' +
+  var why = 'There has been a small change to who is in the gift swap, so a few names shifted. Sorry for the switch!';
+  var text = 'Hi ' + firstName_(name) + ',\n\n' + (update ? why + '\n\nYour new person is: ' : 'The names are drawn for our holiday gift swap.\n\nThis year you drew: ') + target + '\n\n' +
     rules.map(function (r) { return '- ' + r; }).join('\n') + (swap.note ? '\n\n' + swap.note : '') + (url ? '\n\n' + url : '') + '\n\nHappy holidays!' + (coord ? '\n' + coord : '');
   // Email programs drop most styling, so the holiday look is plain colours, borders and emoji only.
   var lights = '&#128308; &#128993; &#128994; &#128309; &#128308; &#128993; &#128994; &#128309; &#128308; &#128993; &#128994; &#128309;';
@@ -1490,16 +1540,16 @@ function buildSwapEmail_(name, target, swap, settings, appUrl) {
     '<div style="background:#14532d;border-radius:12px;padding:16px 18px 26px;text-align:center;color:#ffffff">' +
       '<div style="font-size:11px;letter-spacing:6px;line-height:1">' + lights + '</div>' +
       '<div style="color:#fde68a;font-size:13px;font-weight:bold;letter-spacing:1px;margin-top:18px">&#10052; HOLIDAY GIFT SWAP &#10052;</div>' +
-      '<div style="font-size:21px;font-weight:bold;margin:6px 0 14px">Hi ' + esc_(firstName_(name)) + ', this year you drew</div>' +
+      '<div style="font-size:21px;font-weight:bold;margin:6px 0 14px">Hi ' + esc_(firstName_(name)) + (update ? ', your new person is' : ', this year you drew') + '</div>' +
       '<div style="display:inline-block;background:#ffffff;color:#14532d;border:3px dashed #c0392b;border-radius:12px;padding:10px 26px;font-size:26px;font-weight:bold">&#127873; ' + esc_(target) + '</div>' +
-    '</div>' +
+    '</div>' + (update ? '<p>' + esc_(why) + '</p>' : '') +
     '<div style="border:1px solid #d9dee4;border-left:5px solid #c0392b;border-radius:8px;padding:12px 16px;margin:14px 0">' +
       '<div style="font-weight:bold;color:#14532d;margin-bottom:4px">&#10024; The rules</div>' +
       '<ul style="padding-left:20px;margin:0">' + rules.map(function (r) { return '<li>' + esc_(r) + '</li>'; }).join('') + '</ul></div>' +
     (swap.note ? '<p>' + esc_(swap.note).replace(/\n/g, '<br>') + '</p>' : '') +
     (url ? '<div style="margin:14px 0;text-align:center"><a href="' + esc_(url) + '" style="background:#c0392b;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:6px;display:inline-block;font-weight:bold">Open the gift swap page</a></div>' : '') +
     '<p style="text-align:center">&#10052; Happy holidays! &#10052;' + (coord ? '<br>' + esc_(coord) : '') + '</p>');
-  return { subject: 'Holiday gift swap ' + swap.when + '! Find out who you got', text: text, html: html };
+  return { subject: update ? 'Gift swap update: you have a new person' : 'Holiday gift swap ' + swap.when + '! Find out who you got', text: text, html: html };
 }
 
 /** Emails each person in the swap their own match. */
@@ -1518,10 +1568,37 @@ function adminSwapEmail() {
   });
   if (!sent) throw new Error('Nobody in the swap has an email address yet. Add them on the Admin page.');
   swap.emailed = todayYmd_();
+  swap.pending = {};
   writeSwap_(swap);
   return {
     boot: bootstrap_(ss, user),
     message: 'Emailed ' + sent + (sent === 1 ? ' person' : ' people') + ' their match.' + (missing.length ? ' No address for: ' + missing.join(', ') + '. They can see theirs on the Gift swap page.' : '')
+  };
+}
+
+/** Emails only the people whose match changed since the last email. */
+function adminSwapEmailChanged() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var user = requireAdmin_(ss);
+  var settings = readSettings_(ss);
+  var swap = readSwap_();
+  if (!swap) throw new Error('There is no gift swap set up.');
+  var pending = swap.pending || {}, names = Object.keys(pending);
+  if (!names.length) throw new Error('Nobody is waiting on an update.');
+  var teachers = readTeachers_(ss), appUrl = appUrl_(settings), sent = [], missing = [];
+  names.forEach(function (name) {
+    var t = teachers.filter(function (x) { return norm_(x.name) === norm_(name); })[0];
+    if (!t || !t.email) { missing.push(name); return; }
+    sendTeamMail_(t.email, buildSwapEmail_(name, swap.pairs[name], swap, settings, appUrl, pending[name] !== 'new'), settings);
+    sent.push(name);
+    delete pending[name];
+  });
+  if (!sent.length) throw new Error('No email address for ' + missing.join(', ') + '. Add it on the Admin page, or tell them in person.');
+  swap.pending = pending;
+  writeSwap_(swap);
+  return {
+    boot: bootstrap_(ss, user),
+    message: 'Update sent to ' + sent.map(firstName_).join(', ') + '.' + (missing.length ? ' No address for: ' + missing.join(', ') + '.' : '')
   };
 }
 
